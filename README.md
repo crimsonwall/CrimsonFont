@@ -179,8 +179,8 @@ Example automation plan:
 ./gradlew build
 ```
 
-The add-on is written to `build/zapAddOn/bin/crimsonfont-beta-0.2.0.zap`; install it from ZAP's
-Marketplace → File → Load Add-on, or drop it into the add-ons directory.
+The add-on is written to `build/zapAddOn/bin/crimsonfont-beta-0.2.1.zap`. Load it in ZAP via
+**File > Load Add-on File...** (or **Tools > Manage Add-ons**, then **Load Add-on from File**).
 
 The optional Automation Framework job is compiled against the automation add-on. The build looks
 for `~/.ZAP/plugin/automation-beta-0.62.0.zap` by default; override it with
