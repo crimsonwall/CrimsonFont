@@ -1,6 +1,6 @@
 <zapaddon>
     <name>CrimsonFont</name>
-    <version>0.2.0</version>
+    <version>0.2.1</version>
     <status>beta</status>
     <description>Replaces every font on websites proxied through ZAP with a font of your choice.</description>
     <author>Renico Koen / CrimsonWall</author>

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.2.1] - 2026-12-30
 
 ### Fixed
 - CSP relax mode no longer adds hashes to a policy that allows inline code.
