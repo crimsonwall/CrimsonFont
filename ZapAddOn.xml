@@ -1,0 +1,30 @@
+<zapaddon>
+    <name>CrimsonFont</name>
+    <version>0.2.0</version>
+    <status>beta</status>
+    <description>Replaces every font on websites proxied through ZAP with a font of your choice.</description>
+    <author>Renico Koen / CrimsonWall</author>
+    <url>https://github.com/crimsonwall/crimsonfont</url>
+    <helpset>com.crimsonwall.crimsonfont.resources.help.helpset</helpset>
+    <extensions>
+        <extension>com.crimsonwall.crimsonfont.ExtensionCrimsonFont</extension>
+        <extension v="1">
+            <classname>com.crimsonwall.crimsonfont.af.ExtensionCrimsonFontAutomation</classname>
+            <classnames>
+                <allowed>com.crimsonwall.crimsonfont.af</allowed>
+            </classnames>
+            <dependencies>
+                <addons>
+                    <addon>
+                        <id>automation</id>
+                        <version>&gt;= 0.62.0</version>
+                    </addon>
+                </addons>
+            </dependencies>
+        </extension>
+    </extensions>
+    <pscanrules>
+        <pscanrule>com.crimsonwall.crimsonfont.scan.CrimsonFontPassiveScanner</pscanrule>
+    </pscanrules>
+    <not-before-version>2.17.0</not-before-version>
+</zapaddon>

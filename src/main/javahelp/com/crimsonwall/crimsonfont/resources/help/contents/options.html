@@ -1,0 +1,82 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<title>CrimsonFont Options</title>
+</head>
+<body>
+<h1>CrimsonFont Options</h1>
+<p>The Options panel is under <b>Tools &rarr; Options &rarr; CrimsonFont</b> (or use the
+<b>Options...</b> button in the diagnostics tab or toolbar right-click menu). It has three tabs:
+<b>Font</b>, <b>Behaviour and scope</b>, and <b>Effective CSS</b>. Changes apply to pages loaded
+after saving; reload your browser tab to see them.</p>
+
+<p>A validation status line is always visible at the bottom of the panel (valid, warning or error).
+Errors turn red and are shown on every tab, so you do not need to open Preview to see them.</p>
+
+<h2>Font tab</h2>
+<ul>
+<li><b>Preset</b>: quickly choose Sans Bullshit Sans (bundled), a generic family or a common
+installed font. Editing any font field switches the preset to <i>Custom</i>.</li>
+<li><b>Font family / Fallback family</b>: CSS family lists. Names may contain letters (including
+non-Latin scripts), digits, spaces, dots, dashes, plus and ampersand; quote characters, braces,
+semicolons and angle brackets are rejected.</li>
+<li><b>Source type</b>: locally installed font, local font file (with <b>Choose file...</b>),
+font file URL, stylesheet URL, bundled font or auto-detect. Remote sources are fetched by ZAP and
+served locally. <b>Choose file...</b> is always enabled and switches the source type to local font
+file automatically.</li>
+<li><b>Test source</b>: fetches the source and reports localised colour-coded status (HTTP status,
+content type, size, CORS, detected family and errors). Editing source fields clears a stale test
+result.</li>
+<li><b>Weight / Style</b>: used in the generated <code>@font-face</code> rule.</li>
+<li><b>Sample</b>: previews the bundled or installed font.</li>
+</ul>
+
+<h2>Behaviour and scope tab</h2>
+<p>The tab is grouped into <b>Content-Security-Policy</b>, <b>Scope and exclusions</b> and
+<b>Rendering</b> sections. Selecting <b>Reveal hidden text</b> automatically enables and locks the
+script option, because reveal mode needs the script.</p>
+<ul>
+<li><b>Content-Security-Policy</b>:
+  <ul>
+  <li><b>Relax only for CrimsonFont</b> (default): adds SHA-256 hashes of the injected style and
+  script plus <code>'self'</code> for local font assets. All other directives are kept.</li>
+  <li><b>Strip enforcing CSP</b>: removes enforcing CSP headers and meta tags for the browser.
+  Report-Only policies are never touched.</li>
+  <li><b>Leave CSP untouched</b>: pages whose policy blocks inline styles/scripts keep their
+  original fonts unless already allowed.</li>
+  </ul>
+</li>
+<li><b>Apply to</b>: all proxied HTML or only URLs in ZAP scope.</li>
+<li><b>Exclude URL patterns</b>: one Java regular expression per line, matched against
+<code>scheme://host[:port]/path</code>. Use <b>Clear</b> to remove all patterns, or right-click a
+message in ZAP to exclude/include its site.</li>
+<li><b>Replace font files on the wire</b>: replaces proxied font binary responses with the chosen
+font (when the source is a font file or the bundled font) and inspects the original binary for
+risky tables, GSUB substitution counts and cmap/post glyph-name mismatches.</li>
+<li><b>Block remote font requests</b>: intercepts page-declared font requests before forwarding,
+serving the chosen font bytes locally when available or returning 204. Prevents third-party
+tracking/exfiltration beacons and malicious font delivery; blocked requests are logged.</li>
+<li><b>Browser security audit</b>: opt-in injected script that reports computed hidden text,
+pseudo-elements, text-security, CSSOM @font-face/unicode-range/local() signals and font
+fingerprinting API usage to the CrimsonFont diagnostics tab as Finding entries.</li>
+<li><b>Inject script</b>: overrides inline <code>!important</code> and open shadow DOM, and keeps
+watching for new DOM nodes.</li>
+<li><b>Reveal hidden text</b>: marks and reveals CSS-hidden text including text-security, filters,
+masks, transforms, SVG fill/stroke, background-clip:text, pseudo-elements and ligatures; enables
+the script.</li>
+<li><b>Reset typography</b>: normalises letter/word spacing, text-transform, feature settings and
+font variants.</li>
+<li><b>Preserve icon fonts</b>: excludes the given selectors from replacement (defaults include
+Font Awesome, Material Icons, Glyphicons and Bootstrap Icons).</li>
+<li><b>Skip HTML attachments</b>: leaves responses with <code>Content-Disposition: attachment</code>
+unchanged.</li>
+</ul>
+
+<h2>Effective CSS tab</h2>
+<p>Shows a hint about the injected style/script, the exact CSS block that will be injected, and a
+<b>Copy CSS</b> button with feedback. The preview updates as fields change. The Font tab's sample
+renders bundled, installed and local file fonts; remote URL fonts are loaded when a page is
+browsed.</p>
+</body>
+</html>
