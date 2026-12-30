@@ -188,8 +188,25 @@ public final class CspPolicy {
         return null;
     }
 
+    private static boolean allowsInline(Directive directive) {
+        boolean inline = false;
+        for (String source : directive.sources) {
+            String lower = source.toLowerCase(Locale.ROOT);
+            if (lower.startsWith("'nonce-") || lower.startsWith("'sha")) {
+                return false;
+            }
+            inline = inline || lower.equals("'unsafe-inline'");
+        }
+        return inline;
+    }
+
     private static void addSource(Directive directive, String source) {
         if (source == null || source.isBlank()) {
+            return;
+        }
+        // A hash or nonce makes the browser ignore 'unsafe-inline'. Inline code is allowed
+        // already, so a hash would only break the inline code of the page.
+        if (source.startsWith("'sha256-") && allowsInline(directive)) {
             return;
         }
         directive.sources.removeIf(s -> "'none'".equalsIgnoreCase(s));

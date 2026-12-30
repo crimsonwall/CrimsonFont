@@ -93,8 +93,6 @@ public final class FontSecurityAnalyzer {
 
     private static final int MAX_INPUT = 1_000_000;
 
-    private static final Pattern STYLE_BLOCK =
-            Pattern.compile("<style\\b[^>]*>([\\s\\S]*?)</style\\s*>", Pattern.CASE_INSENSITIVE);
     private static final Pattern STYLE_ATTR =
             Pattern.compile("\\bstyle\\s*=\\s*(\"([^\"]*)\"|'([^']*)')", Pattern.CASE_INSENSITIVE);
     private static final Pattern URL_FUNCTION =
@@ -111,8 +109,6 @@ public final class FontSecurityAnalyzer {
             Pattern.compile(
                     "measureText\\s*\\(|document\\.fonts\\.check\\s*\\(|queryLocalFonts\\s*\\(",
                     Pattern.CASE_INSENSITIVE);
-    private static final Pattern SCRIPT_BLOCK =
-            Pattern.compile("<script\\b[^>]*>([\\s\\S]*?)</script\\s*>", Pattern.CASE_INSENSITIVE);
     private static final Pattern INPUT_ORACLE_SELECTOR =
             Pattern.compile(
                     "(?:input\\s*\\[[^\\]]*(?:value|placeholder)|::placeholder|textarea\\s*\\[|input\\s*\\{)[^{}]*\\{",
@@ -122,12 +118,12 @@ public final class FontSecurityAnalyzer {
     private static final Map<String, Pattern> LIGATURE_PATTERNS = new LinkedHashMap<>();
 
     static {
-        HIDDEN_PATTERNS.put("font-size-zero", Pattern.compile("font-size\\s*:\\s*(?:0|0px|1px|2px|3px)\\b", Pattern.CASE_INSENSITIVE));
+        HIDDEN_PATTERNS.put("font-size-zero", Pattern.compile("font-size\\s*:\\s*(?:0|0px|1px|2px|3px)(?![\\w.%])", Pattern.CASE_INSENSITIVE));
         HIDDEN_PATTERNS.put("transparent-color", Pattern.compile("(?:^|[;{\\s])(?:color|-webkit-text-fill-color)\\s*:\\s*transparent\\b", Pattern.CASE_INSENSITIVE));
         HIDDEN_PATTERNS.put("text-security", Pattern.compile("(?:-webkit-)?text-security\\s*:\\s*(?!none\\b)[a-z-]+", Pattern.CASE_INSENSITIVE));
         HIDDEN_PATTERNS.put("text-indent-negative", Pattern.compile("text-indent\\s*:\\s*-\\s*\\d{3,}", Pattern.CASE_INSENSITIVE));
         HIDDEN_PATTERNS.put("clip-zero", Pattern.compile("clip\\s*:\\s*rect\\s*\\(\\s*0(?:px)?[ ,]+0(?:px)?[ ,]+0(?:px)?[ ,]+0(?:px)?\\s*\\)", Pattern.CASE_INSENSITIVE));
-        HIDDEN_PATTERNS.put("opacity-zero", Pattern.compile("(?:^|[;{\\s])opacity\\s*:\\s*0(?:\\.0+)?\\b", Pattern.CASE_INSENSITIVE));
+        HIDDEN_PATTERNS.put("opacity-zero", Pattern.compile("(?:^|[;{\\s])opacity\\s*:\\s*0(?:\\.0+)?(?![\\d.])", Pattern.CASE_INSENSITIVE));
         HIDDEN_PATTERNS.put("filter-hide", Pattern.compile("filter\\s*:\\s*(?:opacity\\s*\\(\\s*0(?:\\.0+)?\\s*\\)|blur\\s*\\()", Pattern.CASE_INSENSITIVE));
         HIDDEN_PATTERNS.put("transform-zero", Pattern.compile("transform\\s*:\\s*scale\\s*\\(\\s*0(?:\\.0+)?\\s*\\)", Pattern.CASE_INSENSITIVE));
         HIDDEN_PATTERNS.put("mask-hide", Pattern.compile("(?:-webkit-)?mask(?:-image)?\\s*:\\s*(?!none\\b)[^;}{]+", Pattern.CASE_INSENSITIVE));
@@ -162,9 +158,8 @@ public final class FontSecurityAnalyzer {
             return List.of();
         }
         StringBuilder css = new StringBuilder();
-        Matcher styleMatcher = STYLE_BLOCK.matcher(html);
-        while (styleMatcher.find()) {
-            css.append('\n').append(styleMatcher.group(1));
+        for (String block : blocks(html, "style")) {
+            css.append('\n').append(block);
         }
         Matcher attrMatcher = STYLE_ATTR.matcher(html);
         while (attrMatcher.find()) {
@@ -174,9 +169,8 @@ public final class FontSecurityAnalyzer {
             }
         }
         StringBuilder scripts = new StringBuilder();
-        Matcher scriptMatcher = SCRIPT_BLOCK.matcher(html);
-        while (scriptMatcher.find()) {
-            scripts.append('\n').append(scriptMatcher.group(1));
+        for (String block : blocks(html, "script")) {
+            scripts.append('\n').append(block);
         }
         String bodyWithoutLeadingBom =
                 !html.isEmpty() && html.charAt(0) == '\uFEFF' ? html.substring(1) : html;
@@ -184,6 +178,43 @@ public final class FontSecurityAnalyzer {
         Analysis analysis = analyzeCssInternal(css.toString());
         addCommonFindings(findings, analysis, scripts.toString(), bodyWithoutLeadingBom, true);
         return findings;
+    }
+
+    // Returns the text of each closed element. Each search continues where the last one ended.
+    private static List<String> blocks(String html, String name) {
+        List<String> out = new ArrayList<>();
+        int from = 0;
+        while (true) {
+            int start = indexOfIgnoreCase(html, "<" + name, from);
+            if (start < 0) {
+                return out;
+            }
+            int after = start + name.length() + 1;
+            int open = html.indexOf('>', after);
+            if (open < 0) {
+                return out;
+            }
+            if (after < html.length() && Character.isLetterOrDigit(html.charAt(after))) {
+                from = after;
+                continue;
+            }
+            int close = indexOfIgnoreCase(html, "</" + name, open + 1);
+            if (close < 0) {
+                return out;
+            }
+            out.add(html.substring(open + 1, close));
+            from = close + name.length() + 2;
+        }
+    }
+
+    private static int indexOfIgnoreCase(String text, String needle, int from) {
+        int last = text.length() - needle.length();
+        for (int i = from; i <= last; i++) {
+            if (text.regionMatches(true, i, needle, 0, needle.length())) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /** Analyzes CSS text (inline or standalone stylesheet). */

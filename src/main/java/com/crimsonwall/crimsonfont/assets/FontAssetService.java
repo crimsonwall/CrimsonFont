@@ -17,6 +17,19 @@
  */
 package com.crimsonwall.crimsonfont.assets;
 
+import javax.crypto.spec.SecretKeySpec;
+import javax.crypto.Mac;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.Future;
+import java.util.concurrent.ExecutionException;
+import java.security.SecureRandom;
+import java.security.GeneralSecurityException;
+import java.net.UnknownHostException;
+import java.net.InetAddress;
 import com.crimsonwall.crimsonfont.config.CrimsonFontSettings;
 import com.crimsonwall.crimsonfont.config.CrimsonFontSettings.SourceType;
 import com.crimsonwall.crimsonfont.inject.FontInjector;
@@ -71,7 +84,39 @@ public final class FontAssetService {
     private static final Pattern CSS_FONT_FAMILY =
             Pattern.compile("font-family\\s*:\\s*['\"]?([^;'\"}]+)", Pattern.CASE_INSENSITIVE);
 
+    private static final long FAILURE_TTL_MS = 30_000;
+    private static final long FIRST_WAIT_MS = 250;
+
     private final RemoteFetcher fetcher;
+
+    /** Failed fetches, so that a dead host is not asked for each request. */
+    private final Map<String, Failure> failures = new ConcurrentHashMap<>();
+
+    private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
+
+    private final ExecutorService background =
+            new ThreadPoolExecutor(
+                    2,
+                    2,
+                    30,
+                    TimeUnit.SECONDS,
+                    new LinkedBlockingQueue<>(128),
+                    r -> {
+                        Thread thread = new Thread(r, "CrimsonFont-fetch");
+                        thread.setDaemon(true);
+                        return thread;
+                    },
+                    new ThreadPoolExecutor.DiscardPolicy() {
+                        @Override
+                        public void rejectedExecution(Runnable r, ThreadPoolExecutor e) {
+                            // A later request tries again.
+                            inFlight.clear();
+                        }
+                    });
+
+    private final byte[] tokenKey = randomKey();
+
+    private record Failure(FetchResult result, long until) {}
     private final Map<String, FetchResult> fetchCache =
             Collections.synchronizedMap(
                     new LinkedHashMap<>(16, 0.75f, true) {
@@ -166,7 +211,7 @@ public final class FontAssetService {
                             + "local"
                             + (ext.isEmpty() ? "" : "." + ext)
                             + "?l="
-                            + encodeUrl(raw);
+                            + pathToken(raw);
             return new SourcePlan(Kind.LOCAL_FILE, raw, effective, ext);
         }
         if (type == SourceType.BUILTIN || FontInjector.isBuiltinSource(raw)) {
@@ -209,6 +254,33 @@ public final class FontAssetService {
      * source is a local installed font, a stylesheet, or could not be fetched.
      */
     public byte[] fontBytes(CrimsonFontSettings settings) {
+        return fontBytes(settings, true);
+    }
+
+    /**
+     * Like {@link #fontBytes} but never waits for the network. ZAP holds a global lock while a
+     * proxy listener runs. A missing remote font is fetched in the background.
+     */
+    public byte[] cachedFontBytes(CrimsonFontSettings settings) {
+        return fontBytes(settings, false);
+    }
+
+    /** Starts the background fetch of the configured remote source. */
+    public void prefetch(CrimsonFontSettings settings) {
+        SourcePlan plan = plan(settings);
+        if (plan.kind() == Kind.FONT_FILE) {
+            fetch(plan.originalUrl(), false);
+        } else if (plan.kind() == Kind.STYLESHEET) {
+            stylesheet(plan.originalUrl(), false);
+        }
+    }
+
+    /** Stops the background threads. */
+    public void close() {
+        background.shutdownNow();
+    }
+
+    private byte[] fontBytes(CrimsonFontSettings settings, boolean wait) {
         SourcePlan plan = plan(settings);
         if (plan.kind() == Kind.BUILTIN) {
             byte[] bytes = builtinFontBytes();
@@ -218,8 +290,8 @@ public final class FontAssetService {
             return readLocalFont(plan.originalUrl());
         }
         if (plan.kind() == Kind.FONT_FILE) {
-            FetchResult result = fetchRemote(plan.originalUrl());
-            return result.isUsable() ? result.body() : null;
+            FetchResult result = fetch(plan.originalUrl(), wait);
+            return result != null && result.isUsable() ? result.body() : null;
         }
         return null;
     }
@@ -377,6 +449,16 @@ public final class FontAssetService {
     /** Serves a synthetic local font/stylesheet/asset request. */
     public AssetResponse serveSynthetic(
             String path, String query, CrimsonFontSettings settings) {
+        return serve(path, query, settings, true);
+    }
+
+    /** Like {@link #serveSynthetic} but answers 503 instead of a wait for the network. */
+    public AssetResponse serveCached(String path, String query, CrimsonFontSettings settings) {
+        return serve(path, query, settings, false);
+    }
+
+    private AssetResponse serve(
+            String path, String query, CrimsonFontSettings settings, boolean wait) {
         String prefix = LOCAL_PREFIX;
         String normalized = path == null ? "" : path;
         int idx = normalized.indexOf(prefix);
@@ -391,11 +473,10 @@ public final class FontAssetService {
         SourcePlan current = settings == null ? null : plan(settings);
 
         if (name.startsWith("local")) {
-            String requestedPath = decodeUrl(params.get("l"));
+            String requestedPath = settings == null ? null : settings.sourceUrl();
             if (requestedPath == null
-                    || settings == null
                     || settings.sourceType() != SourceType.LOCAL_FILE
-                    || !requestedPath.equals(settings.sourceUrl())) {
+                    || !pathToken(requestedPath).equals(params.get("l"))) {
                 return error(404, "Not Found", "Local font path was not configured");
             }
             byte[] bytes = readLocalFont(requestedPath);
@@ -427,7 +508,10 @@ public final class FontAssetService {
             if (!allowedBySettings && !allowedAssets.contains(url)) {
                 return error(404, "Not Found", "Font URL was not requested by CrimsonFont");
             }
-            FetchResult result = fetchRemote(url);
+            FetchResult result = fetch(url, wait);
+            if (result == null) {
+                return pending();
+            }
             if (!result.isUsable()) {
                 return error(502, "Bad Gateway", describeFailure(result));
             }
@@ -448,8 +532,11 @@ public final class FontAssetService {
             if (!allowedBySettings && !allowedStylesheets.contains(url)) {
                 return error(404, "Not Found", "Stylesheet URL was not requested by CrimsonFont");
             }
-            String css = stylesheet(url);
+            String css = stylesheet(url, wait);
             if (css == null) {
+                if (!wait && !failures.containsKey(url)) {
+                    return pending();
+                }
                 return error(502, "Bad Gateway", "Could not fetch stylesheet");
             }
             return new AssetResponse(
@@ -461,7 +548,10 @@ public final class FontAssetService {
             if (!isFetchableUrl(url) || !allowedAssets.contains(url)) {
                 return error(404, "Not Found", "Asset URL was not registered by CrimsonFont");
             }
-            FetchResult result = fetchRemote(url);
+            FetchResult result = fetch(url, wait);
+            if (result == null) {
+                return pending();
+            }
             if (!result.isUsable()) {
                 return error(502, "Bad Gateway", describeFailure(result));
             }
@@ -475,6 +565,29 @@ public final class FontAssetService {
         return error(404, "Not Found", "Unknown CrimsonFont resource");
     }
 
+    private static AssetResponse pending() {
+        return error(503, "Service Unavailable", "The font is still loading. Reload the page.");
+    }
+
+    // The page must not learn the local path. This token stands for it.
+    private String pathToken(String path) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(tokenKey, "HmacSHA256"));
+            return Base64.getUrlEncoder()
+                    .withoutPadding()
+                    .encodeToString(mac.doFinal(path.getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static byte[] randomKey() {
+        byte[] key = new byte[32];
+        new SecureRandom().nextBytes(key);
+        return key;
+    }
+
     private static AssetResponse error(int status, String reason, String message) {
         return new AssetResponse(
                 status,
@@ -485,12 +598,16 @@ public final class FontAssetService {
 
     /** Returns the CSS for a remote stylesheet, rewriting asset URLs to local synthetic URLs. */
     public String stylesheet(String url) {
+        return stylesheet(url, true);
+    }
+
+    private String stylesheet(String url, boolean wait) {
         String cached = cssCache.get(url);
         if (cached != null) {
             return cached;
         }
-        FetchResult result = fetchRemote(url);
-        if (!result.isUsable()) {
+        FetchResult result = fetch(url, wait);
+        if (result == null || !result.isUsable()) {
             return null;
         }
         String css = new String(result.body(), StandardCharsets.UTF_8);
@@ -584,15 +701,60 @@ public final class FontAssetService {
         if (cached != null) {
             return cached;
         }
+        return download(url);
+    }
+
+    // Returns the cached answer. Without one it waits, or starts a background fetch.
+    private FetchResult fetch(String url, boolean wait) {
+        if (wait || !isFetchableUrl(url)) {
+            return fetchRemote(url);
+        }
+        FetchResult cached = fetchCache.get(url);
+        if (cached != null) {
+            return cached;
+        }
+        Failure failure = failures.get(url);
+        if (failure != null && failure.until() > System.currentTimeMillis()) {
+            return failure.result();
+        }
+        if (background.isShutdown() || !inFlight.add(url)) {
+            return null;
+        }
+        Future<FetchResult> task =
+                background.submit(
+                        () -> {
+                            try {
+                                return download(url);
+                            } finally {
+                                inFlight.remove(url);
+                            }
+                        });
+        // Only the first request waits, and only a short time. A fast host then works at once.
+        try {
+            return task.get(FIRST_WAIT_MS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException | TimeoutException e) {
+            // The fetch continues in the background.
+        }
+        return null;
+    }
+
+    private FetchResult download(String url) {
         FetchResult result = fetcher.fetch(url);
         if (result == null) {
-            return FetchResult.failure("no response");
-        }
-        if (result.body().length > MAX_REMOTE_BYTES) {
-            return FetchResult.failure("response exceeds " + MAX_REMOTE_BYTES + " bytes");
+            result = FetchResult.failure("no response");
+        } else if (result.body().length > MAX_REMOTE_BYTES) {
+            result = FetchResult.failure("response exceeds " + MAX_REMOTE_BYTES + " bytes");
         }
         if (result.isUsable()) {
+            failures.remove(url);
             fetchCache.put(url, result);
+        } else {
+            if (failures.size() > CACHE_ENTRIES) {
+                failures.clear();
+            }
+            failures.put(url, new Failure(result, System.currentTimeMillis() + FAILURE_TTL_MS));
         }
         return result;
     }
@@ -606,7 +768,11 @@ public final class FontAssetService {
      * the same host as the configured stylesheet itself. Prevents a malicious remote stylesheet
      * from making ZAP fetch internal services (SSRF).
      */
-    private static boolean isSafeAssetUrl(String url, String baseUrl) {
+    static boolean isSafeRedirect(org.apache.commons.httpclient.URI target, String source) {
+        return isSafeAssetUrl(target.toString(), source);
+    }
+
+    static boolean isSafeAssetUrl(String url, String baseUrl) {
         try {
             URI candidate = URI.create(url);
             URI base = URI.create(baseUrl);
@@ -614,7 +780,8 @@ public final class FontAssetService {
             if (host == null || host.isBlank()) {
                 return false;
             }
-            String normalised = host.toLowerCase(Locale.ROOT);
+            // An IPv6 literal has brackets.
+            String normalised = host.toLowerCase(Locale.ROOT).replace("[", "").replace("]", "");
             if (normalised.equals(base.getHost() == null ? "" : base.getHost().toLowerCase(Locale.ROOT))) {
                 return true;
             }
@@ -643,8 +810,27 @@ public final class FontAssetService {
                     }
                 }
             }
-            return true;
+            return !resolvesToLocalAddress(normalised);
         } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    // A public name can point to an internal address. An unknown name is not local.
+    private static boolean resolvesToLocalAddress(String host) {
+        try {
+            for (InetAddress address : InetAddress.getAllByName(host)) {
+                byte[] raw = address.getAddress();
+                if (address.isLoopbackAddress()
+                        || address.isAnyLocalAddress()
+                        || address.isLinkLocalAddress()
+                        || address.isSiteLocalAddress()
+                        || (raw.length == 16 && (raw[0] & 0xfe) == 0xfc)) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (UnknownHostException e) {
             return false;
         }
     }

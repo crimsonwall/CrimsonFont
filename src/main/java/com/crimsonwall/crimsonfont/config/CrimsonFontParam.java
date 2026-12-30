@@ -295,6 +295,13 @@ public class CrimsonFontParam extends AbstractParam {
 
     public void setSourceUrl(String sourceUrl) {
         String value = sourceUrl == null ? "" : sourceUrl.trim();
+        // A URL or a built-in name replaces a local file source.
+        if (this.sourceType == SourceType.LOCAL_FILE
+                && (FontInjector.isBuiltinSource(value)
+                        || value.regionMatches(true, 0, "http://", 0, 7)
+                        || value.regionMatches(true, 0, "https://", 0, 8))) {
+            this.sourceType = SourceType.AUTO;
+        }
         if (this.sourceType == SourceType.LOCAL_FILE) {
             this.sourceUrl = sanitizeLocalPath(value);
             getConfig().setProperty(SOURCE_KEY, this.sourceUrl);

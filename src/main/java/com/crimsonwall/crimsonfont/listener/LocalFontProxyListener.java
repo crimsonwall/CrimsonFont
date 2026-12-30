@@ -81,7 +81,7 @@ public class LocalFontProxyListener implements OverrideMessageProxyListener {
             if (!"GET".equalsIgnoreCase(method)) {
                 return false;
             }
-            AssetResponse response = assets.serveSynthetic(path, uri.getQuery(), settings);
+            AssetResponse response = assets.serveCached(path, uri.getQuery(), settings);
             String header =
                     "HTTP/1.1 "
                             + response.statusCode()
@@ -112,7 +112,8 @@ public class LocalFontProxyListener implements OverrideMessageProxyListener {
             }
             JSONObject report = JSONObject.fromObject(raw);
             String page = sanitizePage(report.optString("page", ""));
-            if (page.isEmpty()) {
+            // A page cannot report findings for another site.
+            if (page.isEmpty() || !isSameHost(page, msg)) {
                 page = pageFromHeaders(msg);
             }
             JSONArray findings = report.optJSONArray("findings");
@@ -154,6 +155,15 @@ public class LocalFontProxyListener implements OverrideMessageProxyListener {
             } catch (Exception ignored) {
                 // Ignore malformed response setup; the proxy will handle the failed override.
             }
+        }
+    }
+
+    private static boolean isSameHost(String page, HttpMessage msg) {
+        try {
+            String host = java.net.URI.create(page).getHost();
+            return host != null && host.equalsIgnoreCase(msg.getRequestHeader().getURI().getHost());
+        } catch (Exception e) {
+            return false;
         }
     }
 

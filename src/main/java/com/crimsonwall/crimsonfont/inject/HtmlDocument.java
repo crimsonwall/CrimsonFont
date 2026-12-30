@@ -666,8 +666,15 @@ public final class HtmlDocument {
                 i++;
                 continue;
             }
-            int semi = value.indexOf(';', i + 1);
-            if (semi < 0 || semi - i > 10) {
+            // Look only a short distance. A full search for each '&' is quadratic.
+            int semi = -1;
+            for (int j = i + 1; j < n && j - i <= 10; j++) {
+                if (value.charAt(j) == ';') {
+                    semi = j;
+                    break;
+                }
+            }
+            if (semi < 0) {
                 out.append(c);
                 i++;
                 continue;

@@ -382,6 +382,7 @@ public class ExtensionCrimsonFont extends ExtensionAdaptor {
         if (panel != null) {
             panel.dispose();
         }
+        assetService.close();
         logPanel = null;
         toggleItem = null;
         popupToggleItem = null;

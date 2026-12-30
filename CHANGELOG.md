@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- CSP relax mode no longer adds hashes to a policy that allows inline code.
+- Proxy listeners no longer wait for a remote font. A first request can answer 503 while it loads.
+  Failed fetches are remembered for a short time.
+- The injected script no longer adds one observer for each added node.
+- Hostile fonts, unclosed style or script tags and many ampersands no longer exhaust ZAP.
+- Page text is not rendered as HTML in the log table. Audit reports are limited to their own site.
+- The local font path is no longer in the page CSS.
+- Known icon fonts pass through when "Preserve icon fonts" is on.
+- JSON answers and script requests with an HTML type are not changed.
+- Normal font-size and opacity values are no longer "hidden text".
+- Redirects and resolved addresses of asset URLs are checked.
+- A URL given to the API or automation replaces a local file source.
+
 ## 0.2.0 (2026-12-29)
 
 Security, correctness, UI and feature overhaul following the 29 December review.

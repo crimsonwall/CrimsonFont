@@ -57,6 +57,9 @@ public final class ZapRemoteFetcher implements RemoteFetcher {
             HttpRequestConfig config =
                     HttpRequestConfig.builder()
                             .setFollowRedirects(true)
+                            // A redirect must not lead ZAP to an internal address.
+                            .setRedirectionValidator(
+                                    target -> FontAssetService.isSafeRedirect(target, url))
                             .setNotifyListeners(false)
                             .setSoTimeout(TIMEOUT_MS)
                             .build();

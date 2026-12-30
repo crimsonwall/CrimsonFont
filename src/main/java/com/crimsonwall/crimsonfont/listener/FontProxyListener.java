@@ -197,6 +197,10 @@ public class FontProxyListener implements ProxyListener {
             return;
         }
 
+        if (!isDocumentLoad(msg)) {
+            return;
+        }
+
         HttpBody body = msg.getResponseBody();
         if (body == null || body.length() == 0) {
             return;
@@ -238,7 +242,14 @@ public class FontProxyListener implements ProxyListener {
             return;
         }
 
+        // JSON with an HTML content type must stay valid JSON.
+        if (looksLikeData(html)) {
+            return;
+        }
+
         SourcePlan plan = assets.plan(settings);
+        // Load a remote font now, before the browser asks for it.
+        assets.prefetch(settings);
         Injection injection = FontInjector.buildInjection(settings, plan.effectiveUrl());
         if (injection.isEmpty()) {
             return;
@@ -316,6 +327,26 @@ public class FontProxyListener implements ProxyListener {
                 modified.length());
     }
 
+    // Script requests load data or fragments. Only a document load gets the injection.
+    private static boolean isDocumentLoad(HttpMessage msg) {
+        String destination = msg.getRequestHeader().getHeader("Sec-Fetch-Dest");
+        if (destination != null && "empty".equalsIgnoreCase(destination.trim())) {
+            return false;
+        }
+        return !"XMLHttpRequest"
+                .equalsIgnoreCase(msg.getRequestHeader().getHeader("X-Requested-With"));
+    }
+
+    static boolean looksLikeData(String body) {
+        for (int i = 0; i < body.length(); i++) {
+            char c = body.charAt(i);
+            if (!Character.isWhitespace(c) && c != '\uFEFF') {
+                return c == '{' || c == '[';
+            }
+        }
+        return false;
+    }
+
     private void replaceFontBinary(HttpMessage msg, CrimsonFontSettings settings) {
         var header = msg.getResponseHeader();
         if (header.getStatusCode() != 200 && header.getStatusCode() != 203) {
@@ -335,7 +366,10 @@ public class FontProxyListener implements ProxyListener {
                     msg.getResponseBody().length());
             return;
         }
-        byte[] fontBytes = assets.fontBytes(settings);
+        if (settings.preserveIconFonts() && FontRequestFirewall.isIconFont(safeUri(msg))) {
+            return;
+        }
+        byte[] fontBytes = assets.cachedFontBytes(settings);
         if (fontBytes == null || fontBytes.length == 0) {
             return;
         }

@@ -560,6 +560,11 @@ public class CrimsonFontLogPanel extends AbstractPanel {
     private static final class OutcomeRenderer extends DefaultTableCellRenderer {
         private static final long serialVersionUID = 1L;
 
+        // Cell text comes from tested pages. Swing must not read it as HTML.
+        {
+            putClientProperty("html.disable", Boolean.TRUE);
+        }
+
         @Override
         public Component getTableCellRendererComponent(
                 JTable table,
@@ -606,6 +611,11 @@ public class CrimsonFontLogPanel extends AbstractPanel {
         }
     }
 
+    // A tooltip that starts with an HTML tag would be rendered.
+    static String plainTooltip(String text) {
+        return text != null && text.regionMatches(true, 0, "<html", 0, 5) ? " " + text : text;
+    }
+
     private static final class LogTable extends JTable {
         private static final long serialVersionUID = 1L;
         private final transient List<EntryRow> rows;
@@ -624,10 +634,10 @@ public class CrimsonFontLogPanel extends AbstractPanel {
                 if (modelRow >= 0 && modelRow < rows.size()) {
                     ModificationLog.Entry entry = rows.get(modelRow).entry();
                     if (viewColumn == 3) {
-                        return entry.uri();
+                        return plainTooltip(entry.uri());
                     }
                     if (viewColumn == 4) {
-                        return entry.detail();
+                        return plainTooltip(entry.detail());
                     }
                 }
             }

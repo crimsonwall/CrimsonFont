@@ -84,6 +84,8 @@ public final class FontBinaryInspector {
 
     private FontBinaryInspector() {}
 
+    private static final int MAX_MAPPED_CODE_POINTS = 200_000;
+
     /** Inspects font bytes and returns findings; never throws on malformed input. */
     public static Result inspect(byte[] bytes) {
         if (bytes == null || bytes.length < 12) {
@@ -437,6 +439,8 @@ public final class FontBinaryInspector {
         if (chosen < 0) {
             return map;
         }
+        // A small hostile font can name billions of code points. Stop at a fixed total.
+        int budget = MAX_MAPPED_CODE_POINTS;
         try {
             int format = bb.getShort(chosen) & 0xffff;
             if (format == 4) {
@@ -445,7 +449,7 @@ public final class FontBinaryInspector {
                 int startCodes = endCodes + segCount * 2 + 2;
                 int idDeltas = startCodes + segCount * 2;
                 int idRangeOffsets = idDeltas + segCount * 2;
-                for (int i = 0; i < segCount; i++) {
+                for (int i = 0; i < segCount && budget > 0; i++) {
                     int end = bb.getShort(endCodes + i * 2) & 0xffff;
                     int start = bb.getShort(startCodes + i * 2) & 0xffff;
                     int delta = bb.getShort(idDeltas + i * 2);
@@ -454,7 +458,8 @@ public final class FontBinaryInspector {
                     if (start > end || end == 0xffff) {
                         continue;
                     }
-                    for (int cp = start; cp <= end && cp <= 0xffff; cp++) {
+                    // The budget covers all segments. Segments can overlap.
+                    for (int cp = start; cp <= end && cp <= 0xffff && budget-- > 0; cp++) {
                         int glyph;
                         if (rangeOffset == 0) {
                             glyph = (cp + delta) & 0xffff;
@@ -476,7 +481,7 @@ public final class FontBinaryInspector {
             } else if (format == 12) {
                 long groups = bb.getInt(chosen + 12) & 0xffffffffL;
                 int pos = chosen + 16;
-                for (long g = 0; g < groups && g < 10000; g++) {
+                for (long g = 0; g < groups && g < 10000 && budget > 0; g++) {
                     if (pos + 12 > cmap.length) {
                         break;
                     }
@@ -487,7 +492,7 @@ public final class FontBinaryInspector {
                     if (start < 0 || end < start || end - start > 100000) {
                         continue;
                     }
-                    for (int cp = start; cp <= end; cp++) {
+                    for (int cp = start; cp <= end && budget-- > 0; cp++) {
                         map.put(cp, startGlyph + (cp - start));
                     }
                 }

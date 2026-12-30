@@ -81,8 +81,12 @@ public class FontRequestFirewall implements OverrideMessageProxyListener {
                     || !isFontRequest(msg)) {
                 return false;
             }
+            // Icon fonts carry the icons of the page. A replacement would break them.
+            if (settings.preserveIconFonts() && isIconFont(uri)) {
+                return false;
+            }
 
-            byte[] bytes = assets.fontBytes(settings);
+            byte[] bytes = assets.cachedFontBytes(settings);
             boolean replaced = bytes != null && bytes.length > 0;
             String header;
             if (replaced) {
@@ -132,6 +136,20 @@ public class FontRequestFirewall implements OverrideMessageProxyListener {
     @Override
     public boolean onHttpResponseReceived(HttpMessage msg) {
         return false;
+    }
+
+    private static final Pattern ICON_FONT =
+            Pattern.compile(
+                    "font-?awesome|fa-(?:solid|regular|brands|light|duotone)|material-?(?:design)?-?(?:icons|symbols)"
+                            + "|glyphicons|icomoon|ionicons|octicons|bootstrap-icons|feather|remixicon"
+                            + "|boxicons|line-awesome|themify|codicon|[-_/]icons?[-_.]",
+                    Pattern.CASE_INSENSITIVE);
+
+    /** True when the URL names a known icon font. */
+    static boolean isIconFont(String uri) {
+        String path = uri == null ? "" : uri;
+        int query = path.indexOf('?');
+        return ICON_FONT.matcher(query < 0 ? path : path.substring(0, query)).find();
     }
 
     /** Returns whether the request looks like a font fetch. */

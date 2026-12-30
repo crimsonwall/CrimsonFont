@@ -583,14 +583,15 @@ public final class FontInjector {
                     }
                   }
                   function observe(root){
-                    if(!root||!window.MutationObserver)return;
+                    if(!root||!window.MutationObserver||root.__crimsonfontObserved)return;
+                    root.__crimsonfontObserved=true;
                     try{
                       var o=new MutationObserver(function(muts){
                         for(var i=0;i<muts.length;i++){
                           var added=muts[i].addedNodes;
                           for(var j=0;j<added.length;j++){
                             var n=added[j];
-                            if(n.nodeType===1){processTree(n);observe(n);}
+                            if(n.nodeType===1){processTree(n);}
                           }
                         }
                       });
