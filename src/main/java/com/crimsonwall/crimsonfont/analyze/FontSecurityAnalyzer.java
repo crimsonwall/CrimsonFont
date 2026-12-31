@@ -17,6 +17,7 @@
  */
 package com.crimsonwall.crimsonfont.analyze;
 
+import org.parosproxy.paros.core.scanner.Alert;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -35,13 +36,13 @@ public final class FontSecurityAnalyzer {
 
     /** Signal family with risk/confidence metadata. */
     public enum Signal {
-        HIDDEN_TEXT("hidden-text", 1, 1, 451),
-        INVISIBLE_UNICODE("invisible-unicode", 0, 1, 451),
-        FONT_ORACLE("font-unicode-range-oracle", 2, 1, 200),
-        FONT_LOCAL_PROBE("font-local-probe", 1, 1, 200),
-        FONT_FINGERPRINT_API("font-fingerprinting-api", 1, 0, 200),
-        FONT_OBFUSCATION("font-obfuscation-signals", 2, 0, 1007),
-        FONT_RISKY_FORMAT("font-risky-format", 1, 0, 693);
+        HIDDEN_TEXT("hidden-text", 1, Alert.CONFIDENCE_MEDIUM, 451),
+        INVISIBLE_UNICODE("invisible-unicode", 0, Alert.CONFIDENCE_MEDIUM, 451),
+        FONT_ORACLE("font-unicode-range-oracle", 2, Alert.CONFIDENCE_MEDIUM, 200),
+        FONT_LOCAL_PROBE("font-local-probe", 1, Alert.CONFIDENCE_MEDIUM, 200),
+        FONT_FINGERPRINT_API("font-fingerprinting-api", 1, Alert.CONFIDENCE_LOW, 200),
+        FONT_OBFUSCATION("font-obfuscation-signals", 2, Alert.CONFIDENCE_LOW, 1007),
+        FONT_RISKY_FORMAT("font-risky-format", 1, Alert.CONFIDENCE_LOW, 693);
 
         private final String key;
         private final int risk;
@@ -64,7 +65,7 @@ public final class FontSecurityAnalyzer {
             return risk;
         }
 
-        /** ZAP confidence constants: 0 low, 1 medium, 2 high. */
+        /** A ZAP confidence constant. Zero means false positive in ZAP, so do not use it. */
         public int confidence() {
             return confidence;
         }

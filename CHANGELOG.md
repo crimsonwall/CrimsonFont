@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Font API, obfuscation and risky format alerts show again. ZAP marked them as false positives.
+- The other font alerts have Medium confidence, as intended.
+
 ## [0.2.1] - 2026-12-30
 
 ### Fixed
