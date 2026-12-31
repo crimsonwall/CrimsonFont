@@ -145,7 +145,7 @@ public class ExtensionCrimsonFont extends ExtensionAdaptor {
             extensionHook.addOptionsChangedListener(optionsParam -> applyConfig());
         }
 
-        LOGGER.info("CrimsonFont extension hooked successfully");
+        LOGGER.info("Crimson Font extension hooked successfully");
     }
 
     // Builds all user interface parts. A test calls this method without a window.
@@ -295,7 +295,7 @@ public class ExtensionCrimsonFont extends ExtensionAdaptor {
                                 .getMenuToolsControl()
                                 .options(getOptionsPanel().getName());
                     } catch (RuntimeException e) {
-                        LOGGER.warn("Could not open CrimsonFont options: {}", e.getMessage());
+                        LOGGER.warn("Could not open Crimson Font options: {}", e.getMessage());
                     }
                 };
         if (SwingUtilities.isEventDispatchThread()) {
@@ -405,7 +405,7 @@ public class ExtensionCrimsonFont extends ExtensionAdaptor {
         optionsPanel = null;
         param = null;
         super.unload();
-        LOGGER.info("CrimsonFont extension unloaded");
+        LOGGER.info("Crimson Font extension unloaded");
     }
 
     @Override

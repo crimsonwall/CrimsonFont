@@ -146,7 +146,7 @@ public class FontProxyListener implements ProxyListener {
                 }
             }
         } catch (RuntimeException e) {
-            LOGGER.debug("CrimsonFont request handling failed: {}", e.getMessage());
+            LOGGER.debug("Crimson Font request handling failed: {}", e.getMessage());
         }
         return true;
     }
@@ -159,8 +159,8 @@ public class FontProxyListener implements ProxyListener {
         try {
             handleResponse(msg);
         } catch (RuntimeException e) {
-            LOGGER.warn("CrimsonFont could not modify {}: {}", safeUri(msg), e.getMessage());
-            LOGGER.debug("CrimsonFont modification failure", e);
+            LOGGER.warn("Crimson Font could not modify {}: {}", safeUri(msg), e.getMessage());
+            LOGGER.debug("Crimson Font modification failure", e);
             log(ModificationLog.Outcome.ERROR, "exception", msg, e.getMessage(), 0, 0);
         }
         return true;
@@ -493,7 +493,7 @@ public class FontProxyListener implements ProxyListener {
             Charset writeCs = writeCharset(header, html);
             return writeCs.equals(bodyCs) || Arrays.equals(decodedBytes, html.getBytes(writeCs));
         } catch (RuntimeException e) {
-            LOGGER.debug("CrimsonFont could not resolve a charset: {}", e.getMessage());
+            LOGGER.debug("Crimson Font could not resolve a charset: {}", e.getMessage());
             return false;
         }
     }

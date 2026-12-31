@@ -140,7 +140,7 @@ public class CrimsonFontParam extends AbstractParam {
         securityAudit = config.getBoolean(SECURITY_AUDIT_KEY, false);
 
         LOGGER.debug(
-                "CrimsonFont config loaded: enabled={}, family={}, sourceType={}, cspMode={}",
+                "Crimson Font config loaded: enabled={}, family={}, sourceType={}, cspMode={}",
                 enabled,
                 family,
                 sourceType,
@@ -151,7 +151,7 @@ public class CrimsonFontParam extends AbstractParam {
         if (FontInjector.isValidFamily(raw)) {
             return raw.trim();
         }
-        LOGGER.warn("CrimsonFont ignored invalid configured font family '{}'", raw);
+        LOGGER.warn("Crimson Font ignored invalid configured font family '{}'", raw);
         return fallback;
     }
 
@@ -169,7 +169,7 @@ public class CrimsonFontParam extends AbstractParam {
         if (FontInjector.isValidSourceUrl(trimmed)) {
             return trimmed;
         }
-        LOGGER.warn("CrimsonFont ignored invalid configured source URL '{}'", raw);
+        LOGGER.warn("Crimson Font ignored invalid configured source URL '{}'", raw);
         return "";
     }
 
@@ -204,7 +204,7 @@ public class CrimsonFontParam extends AbstractParam {
         try {
             return Enum.valueOf(type, raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            LOGGER.warn("CrimsonFont ignored invalid {} value '{}'", type.getSimpleName(), raw);
+            LOGGER.warn("Crimson Font ignored invalid {} value '{}'", type.getSimpleName(), raw);
             return fallback;
         }
     }

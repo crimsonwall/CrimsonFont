@@ -1,4 +1,4 @@
-# CrimsonFont
+# Crimson Font
 
 A [ZAP](https://www.zaproxy.org/) add-on that **replaces every font on websites you browse through
 ZAP with a font of your choice**, and can reveal text hidden with CSS tricks.
@@ -12,7 +12,7 @@ Part of the CrimsonWall plugin family (`crimsonsocks`, `crimsonjwt`, `crimsoncap
 
 ## What it does
 
-CrimsonFont works on browser-bound proxy traffic only:
+Crimson Font works on browser-bound proxy traffic only:
 
 - **HTML/XHTML responses** get a small `<style>` block and, by default, a small `<script>` block
   before the real `</head>`. HTML is parsed by a linear tokenizer (not regexes), so tags inside
@@ -44,7 +44,7 @@ CrimsonFont works on browser-bound proxy traffic only:
     `text-security`, filters/masks/transform/SVG fill/background-clip, pseudo-elements), CSSOM
     `@font-face` declarations and unicode-range/local() patterns, and instruments `measureText`/
     `document.fonts.check`/`queryLocalFonts` usage, reporting findings through a same-origin
-    synthetic `/__crimsonfont__/audit` endpoint into the CrimsonFont diagnostics tab;
+    synthetic `/__crimsonfont__/audit` endpoint into the Crimson Font diagnostics tab;
   - proxied font binaries are inspected defensively (TTF/OTF/WOFF) for risky/legacy/color/Graphite
     tables, excessive GSUB single/ligature substitutions and simple `cmap`/`post` glyph-name
     mismatches (e.g. U+0041 mapped to glyph B), with findings recorded in diagnostics.
@@ -68,7 +68,7 @@ CrimsonFont works on browser-bound proxy traffic only:
   honoured.
 - **Diagnostics**: every modification, skip (charset, encoding, size, attachment, cache-304,
   unsupported font encoding) and error is recorded in a bounded log and shown in the
-  **CrimsonFont** tab, with counters in the API.
+  **Crimson Font** tab, with counters in the API.
 
 ## Behaviour worth knowing about
 
@@ -83,7 +83,7 @@ CrimsonFont works on browser-bound proxy traffic only:
 - **Font files are fetched by ZAP, not the browser.** The bundled font needs no network access; a
   remote source URL is fetched through ZAP's connection settings (proxy chain, TLS, timeouts) and
   cached in memory. ZAP writes each download to a temporary file and deletes it after the read.
-- **ZAP contacts a remote font host early.** When CrimsonFont is enabled, ZAP loads the remote
+- **ZAP contacts a remote font host early.** When Crimson Font is enabled, ZAP loads the remote
   source at start and after each settings change. It does not wait for the first page.
 - **A remote stylesheet can name at most 16 different asset hosts.** Other URLs load nothing.
 - **The asset address check is not tied to the connection.** A host name that changes its address
@@ -100,7 +100,7 @@ CrimsonFont works on browser-bound proxy traffic only:
 - **Relax mode** adds hashes plus `'self'` only. A page whose CSP is a Report-Only policy, or that
   has no CSP, needs no change.
 
-## Configuration (Tools → Options → CrimsonFont)
+## Configuration (Tools → Options → Crimson Font)
 
 The panel has three tabs: **Font**, **Behaviour and scope**, and **Preview** (live validation and
 the exact CSS that will be injected).
@@ -135,20 +135,20 @@ Configuration is stored in ZAP's `config.xml` under the `crimsonfont` node. The 
 
 ## Tools and UI
 
-- **Tools → Replace fonts (CrimsonFont)**: global toggle.
-- **Tools → CrimsonFont font presets**: quick font switching; names are localised.
-- **Tools → CrimsonFont options...**: opens ZAP Options directly on the CrimsonFont panel.
+- **Tools → Replace fonts (Crimson Font)**: global toggle.
+- **Tools → Crimson Font font presets**: quick font switching; names are localised.
+- **Tools → Crimson Font options...**: opens ZAP Options directly on the Crimson Font panel.
 - **Crimson A toolbar button**: toggle with an icon instead of cryptic text; tooltip shows the
   active font and state. Right-click for a quick menu (toggle, presets, Options..., Diagnostics).
 - **Right-click a message → Exclude/Include this site**: label reflects the current state;
   adds/removes a host-level host regex (`https?://host...`) in `excludePatterns`.
-- **CrimsonFont tab**: quick status row (replace-fonts checkbox, active font, **Options...**
+- **Crimson Font tab**: quick status row (replace-fonts checkbox, active font, **Options...**
   button); diagnostics table (time, result, reason, URL, detail, byte counts) with localised
   outcomes/reasons (including FINDING audit results and blocked font requests), colour-coded
   outcome column, outcome filter (including **Finding**), search, empty/no-match states, a detail
   pane for long URLs/details, **Copy URL** / **Copy details** buttons, tooltips, and coalesced
   live refresh. ZAP **Alerts** also receive the passive scan rule findings.
-- **Options → CrimsonFont**: three tabs (Font, Behaviour and scope, Effective CSS) with titled
+- **Options → Crimson Font**: three tabs (Font, Behaviour and scope, Effective CSS) with titled
   sections and tab tooltips; preset picker that switches to Custom on manual edits; sample preview
   for bundled, installed and local file fonts; always-available local file chooser; Test source
   with localised colour-coded status; always-visible validation footer; Reveal hidden text
@@ -192,7 +192,7 @@ The add-on is written to `build/zapAddOn/bin/crimsonfont-beta-0.2.1.zap`. Load i
 The optional Automation Framework job is compiled against the automation add-on. The build looks
 for `~/.ZAP/plugin/automation-beta-0.62.0.zap` by default; override it with
 `-PautomationAddonJar=/path/to/automation-beta-0.62.0.zap`. If automation is not installed in ZAP,
-CrimsonFont still loads and the job extension is simply skipped.
+Crimson Font still loads and the job extension is simply skipped.
 
 If `~/.gradle/gradle.properties` points `org.gradle.java.home` at an invalid path, pass
 `-Dorg.gradle.java.home=/usr/lib/jvm/java-17-openjdk-amd64`.

@@ -5,7 +5,7 @@
 <toc version="2.0">
   <tocitem text="ZAP User Guide" tocid="toplevelitem">
     <tocitem text="Add-Ons" tocid="addons">
-      <tocitem text="CrimsonFont" target="addon.crimsonfont.concepts">
+      <tocitem text="Crimson Font" target="addon.crimsonfont.concepts">
         <tocitem text="Options" target="addon.crimsonfont.options" />
       </tocitem>
     </tocitem>

@@ -109,7 +109,7 @@ public class CrimsonFontAPI extends ApiImplementor {
     public ApiResponse handleApiAction(String name, JSONObject params) throws ApiException {
         CrimsonFontParam param = extension.getParam();
         if (param == null) {
-            throw new ApiException(ApiException.Type.INTERNAL_ERROR, "CrimsonFont is not loaded");
+            throw new ApiException(ApiException.Type.INTERNAL_ERROR, "Crimson Font is not loaded");
         }
         switch (name) {
             case ACTION_SET_ENABLED: {

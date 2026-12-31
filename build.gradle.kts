@@ -18,7 +18,7 @@ val automationAddonJar =
     )
 
 zapAddOn {
-    addOnName.set("CrimsonFont")
+    addOnName.set("Crimson Font")
     addOnStatus.set(AddOnStatus.BETA)
 
     manifest {

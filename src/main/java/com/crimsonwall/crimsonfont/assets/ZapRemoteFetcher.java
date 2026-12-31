@@ -109,7 +109,7 @@ public final class ZapRemoteFetcher implements RemoteFetcher {
                     headers,
                     body);
         } catch (Exception e) {
-            LOGGER.debug("CrimsonFont could not fetch {}: {}", url, e.getMessage());
+            LOGGER.debug("Crimson Font could not fetch {}: {}", url, e.getMessage());
             return FetchResult.failure(e.getClass().getSimpleName() + ": " + e.getMessage());
         }
     }

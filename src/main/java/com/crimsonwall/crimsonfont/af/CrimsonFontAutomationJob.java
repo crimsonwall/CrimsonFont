@@ -171,7 +171,7 @@ public class CrimsonFontAutomationJob extends AutomationJob {
     @Override
     public void runJob(AutomationEnvironment env, AutomationProgress progress) {
         if (extension == null || extension.getParam() == null) {
-            progress.error("CrimsonFont extension is not loaded");
+            progress.error("Crimson Font extension is not loaded");
             return;
         }
         CrimsonFontParam param = extension.getParam();
@@ -250,7 +250,7 @@ public class CrimsonFontAutomationJob extends AutomationJob {
         }
         extension.applyConfig();
         progress.info(
-                "CrimsonFont configured: family="
+                "Crimson Font configured: family="
                         + param.getFamily()
                         + ", sourceType="
                         + param.getSourceType()
@@ -290,7 +290,7 @@ public class CrimsonFontAutomationJob extends AutomationJob {
 
     @Override
     public String getSummary() {
-        return "CrimsonFont";
+        return "Crimson Font";
     }
 
     @Override

@@ -78,7 +78,6 @@ import org.zaproxy.zap.utils.DisplayUtils;
 public class OptionsCrimsonFontPanel extends AbstractParamPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final int HINT_WIDTH = 340;
 
     private final transient ExtensionCrimsonFont extension;
 
@@ -93,15 +92,15 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
     private JButton resetFontButton;
     private JButton copyCssButton;
     private JButton clearExclusionsButton;
-    private JLabel testStatusLabel;
+    private WrapText testStatusLabel;
     private JLabel previewLabel;
     private Font defaultPreviewFont;
     private JComboBox<String> weightCombo;
     private JComboBox<String> styleCombo;
     private JTextArea cssPreviewArea;
-    private JLabel validationLabel;
+    private WrapText validationLabel;
     private JComboBox<CspMode> cspModeCombo;
-    private JLabel cspWarningLabel;
+    private WrapText cspWarningLabel;
     private JCheckBox networkCheckbox;
     private JCheckBox blockRemoteCheckbox;
     private JCheckBox auditCheckbox;
@@ -159,10 +158,12 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
         add(header, BorderLayout.NORTH);
 
         JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab(Constant.messages.getString("crimsonfont.options.tab.font"), createFontTab());
+        tabs.addTab(
+                Constant.messages.getString("crimsonfont.options.tab.font"),
+                scrollable(createFontTab()));
         tabs.addTab(
                 Constant.messages.getString("crimsonfont.options.tab.behaviour"),
-                createBehaviourTab());
+                scrollable(createBehaviourTab()));
         tabs.addTab(
                 Constant.messages.getString("crimsonfont.options.tab.preview"), createPreviewTab());
         tabs.setToolTipTextAt(
@@ -173,7 +174,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
                 2, Constant.messages.getString("crimsonfont.options.tab.preview.tooltip"));
         add(tabs, BorderLayout.CENTER);
 
-        validationLabel = new JLabel(" ");
+        validationLabel = new WrapText(" ");
         validationLabel.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
         add(validationLabel, BorderLayout.SOUTH);
 
@@ -181,6 +182,14 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
         updateSourceFieldState();
         syncRevealScriptState();
         updatePreview();
+    }
+
+    /** Puts a tab in a scroll pane. A small window then keeps all parts in reach. */
+    private static JScrollPane scrollable(JPanel panel) {
+        JScrollPane scroll = new JScrollPane(panel);
+        scroll.setBorder(null);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        return scroll;
     }
 
     private JPanel createFontTab() {
@@ -203,7 +212,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
                 presetCombo,
                 "crimsonfont.options.preset.tooltip");
 
-        familyField = new JTextField(24);
+        familyField = new JTextField(14);
         addRow(
                 panel,
                 gbc,
@@ -213,7 +222,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
                 "crimsonfont.options.family.tooltip");
         addHint(panel, gbc, row++, Constant.messages.getString("crimsonfont.options.family.hint"));
 
-        fallbackField = new JTextField(24);
+        fallbackField = new JTextField(14);
         addRow(
                 panel,
                 gbc,
@@ -238,7 +247,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
                 sourceTypeCombo,
                 "crimsonfont.options.sourceType.tooltip");
 
-        sourceField = new JTextField(24);
+        sourceField = new JTextField(14);
         addRow(
                 panel,
                 gbc,
@@ -261,7 +270,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
         sourceButtons.add(testButton);
         sourceButtons.add(chooseFileButton);
         addFullRow(panel, gbc, row++, sourceButtons);
-        testStatusLabel = new JLabel(" ");
+        testStatusLabel = new WrapText(" ");
         testStatusLabel.setBorder(BorderFactory.createEmptyBorder(0, 2, 2, 2));
         addFullRow(panel, gbc, row++, testStatusLabel);
 
@@ -305,7 +314,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
                 Constant.messages.getString("crimsonfont.options.preview.sample.tooltip"));
         previewCard.add(previewLabel, BorderLayout.CENTER);
         previewCard.add(
-                wrapLabel(Constant.messages.getString("crimsonfont.options.preview.note"), HINT_WIDTH),
+                new WrapText(Constant.messages.getString("crimsonfont.options.preview.note")),
                 BorderLayout.SOUTH);
         addFullRow(panel, gbc, row++, previewCard);
 
@@ -336,7 +345,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
                 "crimsonfont.options.cspMode",
                 cspModeCombo,
                 "crimsonfont.options.cspMode.tooltip");
-        cspWarningLabel = wrapLabel(Constant.messages.getString("crimsonfont.options.csp.warning"), HINT_WIDTH);
+        cspWarningLabel = new WrapText(Constant.messages.getString("crimsonfont.options.csp.warning"));
         addFullRow(cspSection, cspGbc, 1, cspWarningLabel);
         addSection(panel, outer, sectionRow++, cspSection);
 
@@ -358,7 +367,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
                 scopeCombo,
                 "crimsonfont.options.scope.tooltip");
 
-        excludePatternsArea = new JTextArea(3, 28);
+        excludePatternsArea = new JTextArea(3, 18);
         excludePatternsArea.setLineWrap(false);
         excludePatternsArea.setToolTipText(
                 Constant.messages.getString("crimsonfont.options.excludePatterns.tooltip"));
@@ -429,7 +438,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
         preserveIconsCheckbox.setToolTipText(
                 Constant.messages.getString("crimsonfont.options.preserveIconFonts.tooltip"));
         addFullRow(renderingSection, renderGbc, renderRow++, preserveIconsCheckbox);
-        iconSelectorsField = new JTextField(24);
+        iconSelectorsField = new JTextField(14);
         addRow(
                 renderingSection,
                 renderGbc,
@@ -454,7 +463,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
         JPanel panel = new JPanel(new BorderLayout(6, 6));
         JPanel top = new JPanel(new BorderLayout(6, 0));
         top.add(
-                wrapLabel(Constant.messages.getString("crimsonfont.options.preview.cssHint"), HINT_WIDTH),
+                new WrapText(Constant.messages.getString("crimsonfont.options.preview.cssHint")),
                 BorderLayout.CENTER);
         copyCssButton = new JButton(Constant.messages.getString("crimsonfont.options.copyCss"));
         copyCssButton.setToolTipText(
@@ -463,7 +472,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
         top.add(copyCssButton, BorderLayout.EAST);
         panel.add(top, BorderLayout.NORTH);
 
-        cssPreviewArea = new JTextArea(18, 64);
+        cssPreviewArea = new JTextArea(18, 30);
         cssPreviewArea.setEditable(false);
         cssPreviewArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
         cssPreviewArea.setLineWrap(false);
@@ -585,7 +594,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
     }
 
     private void addHint(JPanel panel, GridBagConstraints gbc, int row, String text) {
-        addFullRow(panel, gbc, row, wrapLabel(text, HINT_WIDTH));
+        addFullRow(panel, gbc, row, new WrapText(text));
     }
 
     private static <E> ListCellRenderer<E> localizedRenderer(Function<E, String> labeler) {
@@ -602,16 +611,6 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
             label.setText(value == null ? "" : labeler.apply(value));
             return label;
         };
-    }
-
-    /** Wraps long text in an escaped HTML label with an explicit width. */
-    private static JLabel wrapLabel(String text, int width) {
-        String escaped =
-                text.replace("&", "&amp;")
-                        .replace("<", "&lt;")
-                        .replace(">", "&gt;")
-                        .replace("\n", "<br>");
-        return new JLabel("<html><body style='width: " + width + "px'>" + escaped + "</body></html>");
     }
 
     private static Color successColor() {
@@ -759,7 +758,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
     private void setTestStatus(String text, boolean ok, boolean warning) {
         Color color = warning ? warningColor() : (ok ? successColor() : errorColor());
         testStatusLabel.setForeground(color);
-        testStatusLabel.setText(wrapLabel(text, HINT_WIDTH).getText());
+        testStatusLabel.setText(text);
         testStatusLabel.setToolTipText(text);
     }
 
@@ -1037,7 +1036,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
                     Constant.messages.getString(
                             "crimsonfont.options.csp."
                                     + selectedCspMode().name().toLowerCase(Locale.ROOT));
-            cspWarningLabel.setText(wrapLabel(cspText, HINT_WIDTH).getText());
+            cspWarningLabel.setText(cspText);
             cspWarningLabel.setToolTipText(cspText);
             cspWarningLabel.setForeground(warningColor());
         }
@@ -1260,7 +1259,7 @@ public class OptionsCrimsonFontPanel extends AbstractParamPanel {
         CrimsonFontParam param = ((OptionsParam) obj).getParamSet(CrimsonFontParam.class);
         if (param == null) {
             throw new IllegalStateException(
-                    "The CrimsonFont settings are not registered with ZAP's options");
+                    "The Crimson Font settings are not registered with ZAP's options");
         }
         return param;
     }

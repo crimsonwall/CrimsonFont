@@ -99,7 +99,7 @@ public class LocalFontProxyListener implements OverrideMessageProxyListener {
             msg.setResponseBody(response.body());
             return true;
         } catch (Exception e) {
-            LOGGER.debug("CrimsonFont could not serve local resource: {}", e.getMessage());
+            LOGGER.debug("Crimson Font could not serve local resource: {}", e.getMessage());
             return false;
         }
     }
@@ -147,7 +147,7 @@ public class LocalFontProxyListener implements OverrideMessageProxyListener {
             msg.setResponseHeader(response);
             msg.setResponseBody(new byte[0]);
         } catch (Exception e) {
-            LOGGER.debug("CrimsonFont could not process audit report: {}", e.getMessage());
+            LOGGER.debug("Crimson Font could not process audit report: {}", e.getMessage());
             try {
                 msg.setResponseHeader(
                         "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n");

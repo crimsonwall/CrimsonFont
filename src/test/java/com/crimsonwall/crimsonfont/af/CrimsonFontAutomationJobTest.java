@@ -68,7 +68,7 @@ class CrimsonFontAutomationJobTest {
         assertNotNull(job.newJob());
         assertTrue(job.getTemplateDataMin().contains("type: crimsonfont"));
         assertTrue(job.getTemplateDataMax().contains("revealHiddenText"));
-        assertEquals("CrimsonFont", job.getSummary());
+        assertEquals("Crimson Font", job.getSummary());
         assertEquals(CrimsonFontAutomationJob.JOB_NAME, job.getData().getType());
         assertEquals(job.getParameters(), job.getData().getParameters());
     }

@@ -128,7 +128,7 @@ public class FontRequestFirewall implements OverrideMessageProxyListener {
             }
             return true;
         } catch (Exception e) {
-            LOGGER.debug("CrimsonFont font firewall error: {}", e.getMessage());
+            LOGGER.debug("Crimson Font font firewall error: {}", e.getMessage());
             return false;
         }
     }

@@ -2,17 +2,17 @@
 <html>
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-<title>CrimsonFont</title>
+<title>Crimson Font</title>
 </head>
 <body>
-<h1>CrimsonFont</h1>
-<p>CrimsonFont replaces the fonts on HTML pages browsed through the ZAP proxy with a font of
+<h1>Crimson Font</h1>
+<p>Crimson Font replaces the fonts on HTML pages browsed through the ZAP proxy with a font of
 your choice. By default it uses the bundled <b>Sans Bullshit Sans</b> font, so marketing copy is
 rendered with what it actually means. The add-on is intended to uncover text hidden by custom or
 icon fonts (font-based cloaking) and to help inspect font-related issues.</p>
 
 <h2>How it works</h2>
-<p>For proxy responses, CrimsonFont injects a stylesheet (and optionally a small script) before
+<p>For proxy responses, Crimson Font injects a stylesheet (and optionally a small script) before
 <code>&lt;/head&gt;</code>. The stylesheet forces the chosen font with <code>!important</code>
 rules; the script additionally sets inline <code>!important</code> styles and walks open shadow
 roots so pages with strict CSS also change.</p>
@@ -23,19 +23,19 @@ CORS configuration is needed. Remote fonts are cached in memory.</p>
 chosen font bytes as well. That covers text in canvas, SVG loaded as an image and pages that
 resist stylesheet overrides.</p>
 <p>Modifications happen after ZAP records the response in history, so history, the Sites tree and
-passive scanning keep the original target response. The CrimsonFont tab shows which responses were
+passive scanning keep the original target response. The Crimson Font tab shows which responses were
 modified and why others were skipped.</p>
 
 <h2>Controls</h2>
 <ul>
-<li><b>Tools &rarr; Replace fonts (CrimsonFont)</b> toggles the add-on.</li>
-<li><b>Tools &rarr; CrimsonFont font presets</b> switches the font quickly.</li>
-<li><b>Tools &rarr; CrimsonFont options...</b> opens ZAP Options directly on the CrimsonFont panel.</li>
+<li><b>Tools &rarr; Replace fonts (Crimson Font)</b> toggles the add-on.</li>
+<li><b>Tools &rarr; Crimson Font font presets</b> switches the font quickly.</li>
+<li><b>Tools &rarr; Crimson Font options...</b> opens ZAP Options directly on the Crimson Font panel.</li>
 <li>The crimson <b>A</b> toolbar button toggles replacement. Right-click it for a quick menu with
 the toggle, presets, Options... and Diagnostics. Its tooltip shows the active font.</li>
-<li>Right-click a message and choose <b>Exclude this site from CrimsonFont</b> (or <b>Include this
-site in CrimsonFont again</b> when already excluded) to toggle a host-level exclusion pattern.</li>
-<li><b>Tools &rarr; CrimsonFont diagnostics</b> opens the diagnostics tab. It has a quick status row
+<li>Right-click a message and choose <b>Exclude this site from Crimson Font</b> (or <b>Include this
+site in Crimson Font again</b> when already excluded) to toggle a host-level exclusion pattern.</li>
+<li><b>Tools &rarr; Crimson Font diagnostics</b> opens the diagnostics tab. It has a quick status row
 (replace-fonts checkbox, active font, <b>Options...</b> button), localised colour-coded
 outcomes/reasons, outcome filter, search, empty/no-match states, a detail pane for the selected
 row's full URL and detail, and <b>Copy URL</b> / <b>Copy details</b> buttons.</li>
@@ -57,7 +57,7 @@ font fingerprinting APIs, font obfuscation combinations and legacy/embedded font
 forwarding and serves the chosen font locally (or 204), logging blocked requests.</li>
 <li><b>Browser security audit</b> (opt-in) injects an audit script that reports hidden elements,
 font-face/unicode-range/local() declarations and measureText/fonts.check/queryLocalFonts usage
-through a same-origin synthetic endpoint into the CrimsonFont tab as Finding entries.</li>
+through a same-origin synthetic endpoint into the Crimson Font tab as Finding entries.</li>
 <li><b>Font binary inspection</b> runs on replaced font responses and records findings for risky
 tables, unusual GSUB substitution counts and cmap/post glyph-name mismatches.</li>
 </ul>

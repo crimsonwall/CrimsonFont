@@ -371,7 +371,7 @@ class OptionsCrimsonFontPanelTest {
         family.setText("x}body{font-family:\"y");
 
         assertThrows(Exception.class, () -> panel.validateParam(options));
-        JLabel validation = field(panel, "validationLabel");
+        javax.swing.JTextArea validation = field(panel, "validationLabel");
         assertNotNull(validation.getText());
         assertFalse(validation.getText().equals(Constant.messages.getString("crimsonfont.options.valid")));
     }
@@ -432,7 +432,7 @@ class OptionsCrimsonFontPanelTest {
         JTextArea preview = field(panel, "cssPreviewArea");
         assertTrue(preview.getText().contains("data-crimsonfont"), preview.getText());
         assertTrue(preview.getText().contains("/__crimsonfont__/font.ttf"), preview.getText());
-        JLabel validation = field(panel, "validationLabel");
+        javax.swing.JTextArea validation = field(panel, "validationLabel");
         assertEquals(
                 Constant.messages.getString("crimsonfont.options.valid"), validation.getText());
         JLabel sample = field(panel, "previewLabel");
@@ -445,7 +445,7 @@ class OptionsCrimsonFontPanelTest {
         OptionsParam options = newOptions(param);
         OptionsCrimsonFontPanel panel = newPanel();
         panel.initParam(options);
-        JLabel warning = field(panel, "cspWarningLabel");
+        javax.swing.JTextArea warning = field(panel, "cspWarningLabel");
         assertTrue(warning.getText().contains("Relax"), warning.getText());
     }
 
@@ -456,7 +456,7 @@ class OptionsCrimsonFontPanelTest {
         OptionsCrimsonFontPanel panel = newPanel();
         panel.initParam(options);
 
-        JLabel validation = field(panel, "validationLabel");
+        javax.swing.JTextArea validation = field(panel, "validationLabel");
         assertEquals(panel, validation.getParent());
         JComboBox<?> presetCombo = field(panel, "presetCombo");
         assertEquals(1, presetCombo.getSelectedIndex(), "default configuration matches bundled preset");

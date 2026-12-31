@@ -1,9 +1,14 @@
 # Changelog
 
-## Unreleased
+## [0.2.2] - 2026-12-31
+
+### Changed
+
+- The add-on display name now reads "Crimson Font" (a space after "Crimson") everywhere it is shown: menus, tabs, dialogs, help and the options title.
 
 ### Fixed
 
+- The options page shows no HTML source. Long text wraps and tabs scroll.
 - Font API, obfuscation and risky format alerts show again. ZAP marked them as false positives.
 - The other font alerts have Medium confidence, as intended.
 - The passive scan rule does not slow down on large CSS without closing characters.

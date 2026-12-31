@@ -2,11 +2,11 @@
 <html>
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-<title>CrimsonFont Options</title>
+<title>Crimson Font Options</title>
 </head>
 <body>
-<h1>CrimsonFont Options</h1>
-<p>The Options panel is under <b>Tools &rarr; Options &rarr; CrimsonFont</b> (or use the
+<h1>Crimson Font Options</h1>
+<p>The Options panel is under <b>Tools &rarr; Options &rarr; Crimson Font</b> (or use the
 <b>Options...</b> button in the diagnostics tab or toolbar right-click menu). It has three tabs:
 <b>Font</b>, <b>Behaviour and scope</b>, and <b>Effective CSS</b>. Changes apply to pages loaded
 after saving; reload your browser tab to see them.</p>
@@ -24,7 +24,7 @@ semicolons and angle brackets are rejected.</li>
 <li><b>Source type</b>: locally installed font, local font file (with <b>Choose file...</b>),
 font file URL, stylesheet URL, bundled font or auto-detect. Remote sources are fetched by ZAP and
 served locally. ZAP loads a remote source at start and after each settings change, when
-CrimsonFont is enabled. <b>Choose file...</b> is always enabled and switches the source type to local font
+Crimson Font is enabled. <b>Choose file...</b> is always enabled and switches the source type to local font
 file automatically.</li>
 <li><b>Test source</b>: fetches the source and reports localised colour-coded status (HTTP status,
 content type, size, CORS, detected family and errors). Editing source fields clears a stale test
@@ -40,7 +40,7 @@ script option, because reveal mode needs the script.</p>
 <ul>
 <li><b>Content-Security-Policy</b>:
   <ul>
-  <li><b>Relax only for CrimsonFont</b> (default): adds SHA-256 hashes of the injected style and
+  <li><b>Relax only for Crimson Font</b> (default): adds SHA-256 hashes of the injected style and
   script plus <code>'self'</code> for local font assets. All other directives are kept.</li>
   <li><b>Strip enforcing CSP</b>: removes enforcing CSP headers and meta tags for the browser.
   Report-Only policies are never touched.</li>
@@ -60,7 +60,7 @@ serving the chosen font bytes locally when available or returning 204. Prevents 
 tracking/exfiltration beacons and malicious font delivery; blocked requests are logged.</li>
 <li><b>Browser security audit</b>: opt-in injected script that reports computed hidden text,
 pseudo-elements, text-security, CSSOM @font-face/unicode-range/local() signals and font
-fingerprinting API usage to the CrimsonFont diagnostics tab as Finding entries.</li>
+fingerprinting API usage to the Crimson Font diagnostics tab as Finding entries.</li>
 <li><b>Inject script</b>: overrides inline <code>!important</code> and open shadow DOM, and keeps
 watching for new DOM nodes.</li>
 <li><b>Reveal hidden text</b>: marks and reveals CSS-hidden text including text-security, filters,

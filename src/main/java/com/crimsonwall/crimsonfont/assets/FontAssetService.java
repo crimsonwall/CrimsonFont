@@ -545,7 +545,7 @@ public final class FontAssetService {
         String normalized = path == null ? "" : path;
         int idx = normalized.indexOf(prefix);
         if (idx < 0) {
-            return error(404, "Not Found", "Not a CrimsonFont resource");
+            return error(404, "Not Found", "Not a Crimson Font resource");
         }
         String name = normalized.substring(idx + prefix.length());
         if (name.startsWith("/")) {
@@ -588,7 +588,7 @@ public final class FontAssetService {
                             && current.kind() == Kind.FONT_FILE
                             && url.equals(current.originalUrl());
             if (!allowedBySettings && !allowedAssets.contains(url)) {
-                return error(404, "Not Found", "Font URL was not requested by CrimsonFont");
+                return error(404, "Not Found", "Font URL was not requested by Crimson Font");
             }
             FetchResult result = fetch(url, wait);
             if (result == null) {
@@ -612,7 +612,7 @@ public final class FontAssetService {
                             && current.kind() == Kind.STYLESHEET
                             && url.equals(current.originalUrl());
             if (!allowedBySettings && !allowedStylesheets.contains(url)) {
-                return error(404, "Not Found", "Stylesheet URL was not requested by CrimsonFont");
+                return error(404, "Not Found", "Stylesheet URL was not requested by Crimson Font");
             }
             String css = stylesheet(url, wait);
             if (css == null) {
@@ -628,7 +628,7 @@ public final class FontAssetService {
         if (name.startsWith("asset")) {
             String url = decodeUrl(params.get("u"));
             if (!isFetchableUrl(url) || !allowedAssets.contains(url)) {
-                return error(404, "Not Found", "Asset URL was not registered by CrimsonFont");
+                return error(404, "Not Found", "Asset URL was not registered by Crimson Font");
             }
             FetchResult result = fetch(url, wait);
             if (result == null) {
@@ -644,7 +644,7 @@ public final class FontAssetService {
             return new AssetResponse(200, "OK", contentType, result.body());
         }
 
-        return error(404, "Not Found", "Unknown CrimsonFont resource");
+        return error(404, "Not Found", "Unknown Crimson Font resource");
     }
 
     private static AssetResponse pending() {

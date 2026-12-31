@@ -62,7 +62,7 @@ public class ExtensionCrimsonFontAutomation extends ExtensionAdaptor {
         ExtensionCrimsonFont main =
                 Control.getSingleton().getExtensionLoader().getExtension(ExtensionCrimsonFont.class);
         if (automation == null || main == null) {
-            LOGGER.warn("CrimsonFont automation job is not registered: a needed extension is missing");
+            LOGGER.warn("Crimson Font automation job is not registered: a needed extension is missing");
             return;
         }
         job = new CrimsonFontAutomationJob(main);
@@ -82,6 +82,6 @@ public class ExtensionCrimsonFontAutomation extends ExtensionAdaptor {
 
     @Override
     public String getDescription() {
-        return "Automation Framework job for CrimsonFont.";
+        return "Automation Framework job for Crimson Font.";
     }
 }
