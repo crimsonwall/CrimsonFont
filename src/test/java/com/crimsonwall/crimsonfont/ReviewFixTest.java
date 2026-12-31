@@ -157,4 +157,15 @@ class ReviewFixTest {
         assertEquals(SourceType.AUTO, param.getSourceType());
         assets.close();
     }
+
+    // A host name or a query must not make a font an icon font.
+    @Test
+    void iconCheckReadsOnlyThePath() throws Exception {
+        java.lang.reflect.Method method =
+                FontRequestFirewall.class.getDeclaredMethod("isIconFont", String.class);
+        method.setAccessible(true);
+        assertEquals(false, method.invoke(null, "https://crimson-icons.crimsonwall.com/a.woff2"));
+        assertEquals(true, method.invoke(null, "https://crimsonwall.com/x-icons.woff2"));
+        assertEquals(true, method.invoke(null, "https://crimsonwall.com/fa-solid-900.woff2?v=1"));
+    }
 }

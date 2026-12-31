@@ -143,7 +143,7 @@ public class ExtensionCrimsonFont extends ExtensionAdaptor {
         if (hasView()) {
             extensionHook.getHookView().addOptionPanel(getOptionsPanel());
             addUi(extensionHook);
-            extensionHook.addOptionsChangedListener(optionsParam -> syncUi());
+            extensionHook.addOptionsChangedListener(optionsParam -> applyConfig());
         }
 
         LOGGER.info("CrimsonFont extension hooked successfully");
@@ -160,7 +160,7 @@ public class ExtensionCrimsonFont extends ExtensionAdaptor {
                     CrimsonFontParam config = param;
                     if (config != null) {
                         config.setEnabled(item.isSelected());
-                        syncUi();
+                        applyConfig();
                     }
                 });
         this.toggleItem = item;
@@ -204,7 +204,7 @@ public class ExtensionCrimsonFont extends ExtensionAdaptor {
                     if (config != null && (e.getStateChange() == ItemEvent.SELECTED
                             || e.getStateChange() == ItemEvent.DESELECTED)) {
                         config.setEnabled(e.getStateChange() == ItemEvent.SELECTED);
-                        syncUi();
+                        applyConfig();
                     }
                 });
         button.setComponentPopupMenu(createToolbarPopupMenu());
@@ -248,7 +248,7 @@ public class ExtensionCrimsonFont extends ExtensionAdaptor {
                     CrimsonFontParam config = param;
                     if (config != null) {
                         config.setEnabled(toggle.isSelected());
-                        syncUi();
+                        applyConfig();
                     }
                 });
         this.popupToggleItem = toggle;
@@ -315,12 +315,21 @@ public class ExtensionCrimsonFont extends ExtensionAdaptor {
     @Override
     public void postInit() {
         super.postInit();
-        syncUi();
+        applyConfig();
     }
 
     /** Refreshes the UI after the options panel or API saved new settings. */
     public void applyConfig() {
+        prefetchSource();
         syncUi();
+    }
+
+    // Loads a remote font before the first page. A browser does not try a failed font again.
+    private void prefetchSource() {
+        CrimsonFontSettings settings = getSettings();
+        if (settings != null && settings.enabled()) {
+            assetService.prefetch(settings);
+        }
     }
 
     private void syncUi() {

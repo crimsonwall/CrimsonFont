@@ -190,4 +190,22 @@ class CrimsonFontLogPanelTest {
         assertTrue(copyUrl.isEnabled());
         assertTrue(copyDetails.isEnabled());
     }
+
+    // Page text in any column must not become HTML.
+    @Test
+    void noColumnRendersHtml() {
+        ModificationLog log = new ModificationLog();
+        String html = "<html><img src=\"http://crimsonwall.com/CW.png\">";
+        log.record(ModificationLog.Outcome.FINDING, "audit-CW", html, html, 0, 0);
+        CrimsonFontLogPanel panel = new CrimsonFontLogPanel(log);
+        JTable table = field(panel, "table");
+        for (int column = 0; column < 5; column++) {
+            java.awt.Component cell =
+                    table.prepareRenderer(table.getCellRenderer(0, column), 0, column);
+            assertEquals(
+                    null,
+                    ((JLabel) cell).getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey),
+                    "column " + column);
+        }
+    }
 }

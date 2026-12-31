@@ -17,8 +17,14 @@
  */
 package com.crimsonwall.crimsonfont.assets;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.InflaterInputStream;
 import org.apache.commons.httpclient.URI;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -44,12 +50,29 @@ public final class ZapRemoteFetcher implements RemoteFetcher {
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
                     + "Chrome/124.0 Safari/537.36 CrimsonFont/2";
 
+    // Reads the file and removes the content encoding. Returns null when the data is too large.
+    private static byte[] readLimited(Path file, String encoding) throws IOException {
+        String name = encoding == null ? "" : encoding.trim().toLowerCase(java.util.Locale.ROOT);
+        try (InputStream raw = Files.newInputStream(file);
+                InputStream in =
+                        switch (name) {
+                            case "", "identity" -> raw;
+                            case "gzip" -> new GZIPInputStream(raw);
+                            case "deflate" -> new InflaterInputStream(raw);
+                            default -> throw new IOException("unsupported encoding: " + name);
+                        }) {
+            byte[] body = in.readNBytes(MAX_BYTES + 1);
+            return body.length > MAX_BYTES ? null : body;
+        }
+    }
+
     @Override
     public FetchResult fetch(String url) {
         try {
             HttpMessage msg = new HttpMessage(new URI(url, true));
             msg.getRequestHeader().setHeader("User-Agent", USER_AGENT);
             msg.getRequestHeader().setHeader("Accept", "*/*");
+            msg.getRequestHeader().setHeader("Accept-Encoding", "identity");
             HttpSender sender = new HttpSender(HttpSender.MANUAL_REQUEST_INITIATOR);
             // Never leak ZAP session cookies or user auth headers to a font/stylesheet host.
             sender.setUseCookies(false);
@@ -63,10 +86,17 @@ public final class ZapRemoteFetcher implements RemoteFetcher {
                             .setNotifyListeners(false)
                             .setSoTimeout(TIMEOUT_MS)
                             .build();
-            sender.sendAndReceive(msg, config);
+            // ZAP writes the body to a file. A very large body then does not fill the memory.
+            Path file = Files.createTempFile("crimsonfont-", ".tmp");
+            byte[] body;
+            try {
+                sender.sendAndReceive(msg, config, file);
+                body = readLimited(file, msg.getResponseHeader().getHeader("Content-Encoding"));
+            } finally {
+                Files.deleteIfExists(file);
+            }
             int status = msg.getResponseHeader().getStatusCode();
-            byte[] body = msg.getResponseBody().getContent();
-            if (body.length > MAX_BYTES) {
+            if (body == null) {
                 return FetchResult.failure("response exceeds " + MAX_BYTES + " bytes");
             }
             Map<String, String> headers = new HashMap<>();

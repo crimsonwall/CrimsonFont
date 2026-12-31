@@ -29,6 +29,10 @@ import java.util.concurrent.ExecutionException;
 import java.security.SecureRandom;
 import java.security.GeneralSecurityException;
 import java.net.UnknownHostException;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.concurrent.Callable;
 import java.net.InetAddress;
 import com.crimsonwall.crimsonfont.config.CrimsonFontSettings;
 import com.crimsonwall.crimsonfont.config.CrimsonFontSettings.SourceType;
@@ -86,6 +90,17 @@ public final class FontAssetService {
 
     private static final long FAILURE_TTL_MS = 30_000;
     private static final long FIRST_WAIT_MS = 250;
+    // The largest number of different asset hosts in one stylesheet.
+    static final int MAX_CSS_HOSTS = 16;
+    // The largest number of files that one prefetch of a stylesheet loads.
+    private static final int MAX_PREFETCH = 32;
+    // Replaces a URL that is over the host limit. The browser loads nothing for it.
+    private static final String BLOCKED_URL = "about:invalid";
+
+    private static final Pattern LOCAL_REFERENCE =
+            Pattern.compile(
+                    Pattern.quote(LOCAL_PREFIX)
+                            + "(asset|style)[.a-z0-9]*\\?u=([A-Za-z0-9_-]+)");
 
     private final RemoteFetcher fetcher;
 
@@ -265,14 +280,50 @@ public final class FontAssetService {
         return fontBytes(settings, false);
     }
 
-    /** Starts the background fetch of the configured remote source. */
+    /**
+     * Starts the background fetch of the configured remote source and its fonts. It does not wait.
+     */
     public void prefetch(CrimsonFontSettings settings) {
         SourcePlan plan = plan(settings);
+        String url = plan.originalUrl();
         if (plan.kind() == Kind.FONT_FILE) {
-            fetch(plan.originalUrl(), false);
+            if (cachedResult(url) == null) {
+                submit(url, () -> download(url));
+            }
         } else if (plan.kind() == Kind.STYLESHEET) {
-            stylesheet(plan.originalUrl(), false);
+            submit("prefetch:" + url, () -> prefetchStylesheet(url));
         }
+    }
+
+    // Loads the stylesheet, its imports and its font files. This runs in a background thread.
+    private Void prefetchStylesheet(String url) {
+        Deque<String> sheets = new ArrayDeque<>();
+        Set<String> seen = new HashSet<>();
+        sheets.add(url);
+        int loaded = 0;
+        while (!sheets.isEmpty() && loaded < MAX_PREFETCH) {
+            String sheet = sheets.remove();
+            if (!seen.add(sheet)) {
+                continue;
+            }
+            loaded++;
+            String css = stylesheet(sheet, true);
+            Matcher matcher = LOCAL_REFERENCE.matcher(css == null ? "" : css);
+            while (matcher.find() && loaded < MAX_PREFETCH) {
+                String target = decodeUrl(matcher.group(2));
+                if (target == null) {
+                    continue;
+                }
+                if ("style".equals(matcher.group(1))) {
+                    sheets.add(target);
+                } else if (FONT_EXTENSIONS.contains(extensionFromUrl(target))
+                        && cachedResult(target) == null) {
+                    loaded++;
+                    download(target);
+                }
+            }
+        }
+        return null;
     }
 
     /** Stops the background threads. */
@@ -601,12 +652,24 @@ public final class FontAssetService {
         return stylesheet(url, true);
     }
 
+    // The rewrite resolves host names. Without a wait it must run in a background thread.
     private String stylesheet(String url, boolean wait) {
         String cached = cssCache.get(url);
         if (cached != null) {
             return cached;
         }
-        FetchResult result = fetch(url, wait);
+        if (wait) {
+            return loadStylesheet(url);
+        }
+        Failure failure = failures.get(url);
+        if (failure != null && failure.until() > System.currentTimeMillis()) {
+            return null;
+        }
+        return awaitBriefly(submit("css:" + url, () -> loadStylesheet(url)));
+    }
+
+    private String loadStylesheet(String url) {
+        FetchResult result = fetch(url, true);
         if (result == null || !result.isUsable()) {
             return null;
         }
@@ -621,11 +684,13 @@ public final class FontAssetService {
         if (css == null || css.isEmpty()) {
             return css;
         }
+        // Holds the answer for each asset host. It also limits the number of name lookups.
+        Map<String, Boolean> hosts = new HashMap<>();
         Matcher matcher = URL_FUNCTION.matcher(css);
         StringBuffer out = new StringBuffer(css.length() + 128);
         while (matcher.find()) {
             String rawUrl = matcher.group(2).trim();
-            String synthetic = localAssetUrl(rawUrl, baseUrl);
+            String synthetic = localAssetUrl(rawUrl, baseUrl, hosts);
             String replacement =
                     synthetic == null
                             ? matcher.group(0)
@@ -641,9 +706,11 @@ public final class FontAssetService {
             String rawUrl = imp.group(2).trim();
             String resolved = resolveUrl(baseUrl, rawUrl);
             String replacement = imp.group(0);
-            if (resolved != null
+            if (resolved != null && isFetchableUrl(resolved) && isOverHostLimit(resolved, hosts)) {
+                replacement = "@import url(\"" + BLOCKED_URL + "\")";
+            } else if (resolved != null
                     && isFetchableUrl(resolved)
-                    && isSafeAssetUrl(resolved, baseUrl)) {
+                    && isAllowedHost(resolved, baseUrl, hosts)) {
                 allowedStylesheets.add(resolved);
                 replacement =
                         "@import url(\""
@@ -658,7 +725,7 @@ public final class FontAssetService {
         return out2.toString();
     }
 
-    private String localAssetUrl(String rawUrl, String baseUrl) {
+    private String localAssetUrl(String rawUrl, String baseUrl, Map<String, Boolean> hosts) {
         if (rawUrl.isEmpty()
                 || rawUrl.startsWith("data:")
                 || rawUrl.startsWith("#")
@@ -668,9 +735,13 @@ public final class FontAssetService {
             return null;
         }
         String resolved = resolveUrl(baseUrl, rawUrl);
-        if (resolved == null
-                || !isFetchableUrl(resolved)
-                || !isSafeAssetUrl(resolved, baseUrl)) {
+        if (resolved == null || !isFetchableUrl(resolved)) {
+            return null;
+        }
+        if (isOverHostLimit(resolved, hosts)) {
+            return BLOCKED_URL;
+        }
+        if (!isAllowedHost(resolved, baseUrl, hosts)) {
             return null;
         }
         allowedAssets.add(resolved);
@@ -680,6 +751,23 @@ public final class FontAssetService {
                 + (ext.isEmpty() ? "" : "." + ext)
                 + "?u="
                 + encodeUrl(resolved);
+    }
+
+    private static boolean isOverHostLimit(String url, Map<String, Boolean> hosts) {
+        return hosts.size() >= MAX_CSS_HOSTS && !hosts.containsKey(hostKey(url));
+    }
+
+    private static boolean isAllowedHost(String url, String baseUrl, Map<String, Boolean> hosts) {
+        return hosts.computeIfAbsent(hostKey(url), k -> isSafeAssetUrl(url, baseUrl));
+    }
+
+    private static String hostKey(String url) {
+        try {
+            String host = URI.create(url).getHost();
+            return host == null ? "" : host.toLowerCase(Locale.ROOT);
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
     }
 
     private static String resolveUrl(String baseUrl, String rawUrl) {
@@ -709,33 +797,51 @@ public final class FontAssetService {
         if (wait || !isFetchableUrl(url)) {
             return fetchRemote(url);
         }
+        FetchResult cached = cachedResult(url);
+        if (cached != null) {
+            return cached;
+        }
+        return awaitBriefly(submit(url, () -> download(url)));
+    }
+
+    // A good answer, or a recent failure. Null when there is none.
+    private FetchResult cachedResult(String url) {
         FetchResult cached = fetchCache.get(url);
         if (cached != null) {
             return cached;
         }
         Failure failure = failures.get(url);
-        if (failure != null && failure.until() > System.currentTimeMillis()) {
-            return failure.result();
-        }
-        if (background.isShutdown() || !inFlight.add(url)) {
+        return failure != null && failure.until() > System.currentTimeMillis()
+                ? failure.result()
+                : null;
+    }
+
+    // Starts a background task. Returns null when the same task runs already.
+    private <T> Future<T> submit(String key, Callable<T> job) {
+        if (background.isShutdown() || !inFlight.add(key)) {
             return null;
         }
-        Future<FetchResult> task =
-                background.submit(
-                        () -> {
-                            try {
-                                return download(url);
-                            } finally {
-                                inFlight.remove(url);
-                            }
-                        });
-        // Only the first request waits, and only a short time. A fast host then works at once.
+        return background.submit(
+                () -> {
+                    try {
+                        return job.call();
+                    } finally {
+                        inFlight.remove(key);
+                    }
+                });
+    }
+
+    // Only the first request waits, and only a short time. A fast host then works at once.
+    private static <T> T awaitBriefly(Future<T> task) {
+        if (task == null) {
+            return null;
+        }
         try {
             return task.get(FIRST_WAIT_MS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException | TimeoutException e) {
-            // The fetch continues in the background.
+            // The task continues in the background.
         }
         return null;
     }
@@ -782,7 +888,9 @@ public final class FontAssetService {
             }
             // An IPv6 literal has brackets.
             String normalised = host.toLowerCase(Locale.ROOT).replace("[", "").replace("]", "");
-            if (normalised.equals(base.getHost() == null ? "" : base.getHost().toLowerCase(Locale.ROOT))) {
+            String baseHost = base.getHost() == null ? "" : base.getHost();
+            if (normalised.equals(
+                    baseHost.toLowerCase(Locale.ROOT).replace("[", "").replace("]", ""))) {
                 return true;
             }
             if (normalised.equals("localhost")

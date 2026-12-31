@@ -82,7 +82,14 @@ CrimsonFont works on browser-bound proxy traffic only:
   page, those cases fall back to the normal stylesheet behaviour.
 - **Font files are fetched by ZAP, not the browser.** The bundled font needs no network access; a
   remote source URL is fetched through ZAP's connection settings (proxy chain, TLS, timeouts) and
-  cached in memory. Remote fonts are not written to disk.
+  cached in memory. ZAP writes each download to a temporary file and deletes it after the read.
+- **ZAP contacts a remote font host early.** When CrimsonFont is enabled, ZAP loads the remote
+  source at start and after each settings change. It does not wait for the first page.
+- **A remote stylesheet can name at most 16 different asset hosts.** Other URLs load nothing.
+- **The asset address check is not tied to the connection.** A host name that changes its address
+  between the check and the request can pass the check.
+- **The icon font check is a heuristic.** It reads the path of the font URL. It can miss an icon
+  font or match a text font. With an installed font source, a missed icon font gets 204.
 - **HTML attachments** are rewritten unless "Skip HTML attachments" is enabled.
 - **Reveal hidden text** marks elements hidden by display/opacity/visibility, tiny font size,
   transparent or same-as-background colour, negative text-indent, off-screen positioning, clipping

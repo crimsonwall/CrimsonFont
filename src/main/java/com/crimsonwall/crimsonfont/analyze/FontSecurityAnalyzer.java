@@ -96,8 +96,6 @@ public final class FontSecurityAnalyzer {
 
     private static final Pattern STYLE_ATTR =
             Pattern.compile("\\bstyle\\s*=\\s*(\"([^\"]*)\"|'([^']*)')", Pattern.CASE_INSENSITIVE);
-    private static final Pattern URL_FUNCTION =
-            Pattern.compile("url\\(\\s*([^)]+?)\\s*\\)", Pattern.CASE_INSENSITIVE);
     private static final Pattern SRC_DECL =
             Pattern.compile("(?:^|[;{])\\s*src\\s*:\\s*([^;}]*)", Pattern.CASE_INSENSITIVE);
     private static final Pattern FONT_FAMILY_DECL =
@@ -110,10 +108,21 @@ public final class FontSecurityAnalyzer {
             Pattern.compile(
                     "measureText\\s*\\(|document\\.fonts\\.check\\s*\\(|queryLocalFonts\\s*\\(",
                     Pattern.CASE_INSENSITIVE);
-    private static final Pattern INPUT_ORACLE_SELECTOR =
+    // Matches the text before an opening brace. Only a bounded part of that text is examined.
+    private static final Pattern INPUT_ORACLE_HEAD =
             Pattern.compile(
-                    "(?:input\\s*\\[[^\\]]*(?:value|placeholder)|::placeholder|textarea\\s*\\[|input\\s*\\{)[^{}]*\\{",
+                    "input\\s*\\[[^\\]]*(?:value|placeholder)|::placeholder|textarea\\s*\\[|input\\s*$",
                     Pattern.CASE_INSENSITIVE);
+
+    // The longest selector text that the oracle check examines.
+    private static final int MAX_SELECTOR = 500;
+
+    // Matches one declaration value. The match consumes the value, so the search stays linear.
+    private static final Pattern FEATURE_SETTINGS =
+            Pattern.compile("font-feature-settings\\s*:\\s*([^;}]*)", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern FEATURE_TAG =
+            Pattern.compile("liga|dlig|calt|salt|ss0[1-9]|swsh|titl", Pattern.CASE_INSENSITIVE);
 
     private static final Map<String, Pattern> HIDDEN_PATTERNS = new LinkedHashMap<>();
     private static final Map<String, Pattern> LIGATURE_PATTERNS = new LinkedHashMap<>();
@@ -132,7 +141,6 @@ public final class FontSecurityAnalyzer {
         HIDDEN_PATTERNS.put("low-display-none", Pattern.compile("display\\s*:\\s*none\\b", Pattern.CASE_INSENSITIVE));
         HIDDEN_PATTERNS.put("low-visibility-hidden", Pattern.compile("visibility\\s*:\\s*hidden\\b", Pattern.CASE_INSENSITIVE));
 
-        LIGATURE_PATTERNS.put("font-feature-settings", Pattern.compile("font-feature-settings\\s*:\\s*[^;}]*(?:liga|dlig|calt|salt|ss0[1-9]|swsh|titl)[^;}]*", Pattern.CASE_INSENSITIVE));
         LIGATURE_PATTERNS.put("font-variant-ligatures", Pattern.compile("font-variant-ligatures\\s*:\\s*(?:common-ligatures|discretionary-ligatures|contextual|historical-ligatures|no-common-ligatures)[^;}]*", Pattern.CASE_INSENSITIVE));
     }
 
@@ -267,10 +275,50 @@ public final class FontSecurityAnalyzer {
                 analysis.ligatureEvidence.add(compact(matcher.group()));
             }
         }
-        if (INPUT_ORACLE_SELECTOR.matcher(css).find()) {
-            analysis.oracleSelectors = true;
+        Matcher settings = FEATURE_SETTINGS.matcher(css);
+        while (settings.find()) {
+            if (FEATURE_TAG.matcher(settings.group(1)).find()) {
+                analysis.ligatureEvidence.add(compact(settings.group()));
+            }
         }
+        analysis.oracleSelectors = hasOracleSelector(css);
         return analysis;
+    }
+
+    // Examines the selector before each opening brace. The search stops at the previous brace.
+    private static boolean hasOracleSelector(String css) {
+        Matcher head = INPUT_ORACLE_HEAD.matcher(css);
+        int previous = -1;
+        for (int i = 0; i < css.length(); i++) {
+            char c = css.charAt(i);
+            if (c == '{') {
+                if (head.region(Math.max(previous + 1, i - MAX_SELECTOR), i).find()) {
+                    return true;
+                }
+                previous = i;
+            } else if (c == '}') {
+                previous = i;
+            }
+        }
+        return false;
+    }
+
+    // Returns the contents of each url() function. Each search starts where the last one ended.
+    private static List<String> urlArguments(String text) {
+        List<String> out = new ArrayList<>();
+        int from = 0;
+        while (true) {
+            int start = indexOfIgnoreCase(text, "url(", from);
+            if (start < 0) {
+                return out;
+            }
+            int close = text.indexOf(')', start + 4);
+            if (close < 0) {
+                return out;
+            }
+            out.add(text.substring(start + 4, close));
+            from = close + 1;
+        }
     }
 
     private static void parseFontFaces(String css, Analysis analysis) {
@@ -303,9 +351,8 @@ public final class FontSecurityAnalyzer {
             if (src.toLowerCase(Locale.ROOT).contains("data:")) {
                 analysis.dataFaces++;
             }
-            Matcher urlMatcher = URL_FUNCTION.matcher(src);
-            while (urlMatcher.find()) {
-                String url = urlMatcher.group(1).trim().replace("\"", "").replace("'", "");
+            for (String argument : urlArguments(src)) {
+                String url = argument.trim().replace("\"", "").replace("'", "");
                 if (!url.isEmpty()) {
                     analysis.distinctUrls.add(url);
                     String lowerUrl = url.toLowerCase(Locale.ROOT);
@@ -449,9 +496,9 @@ public final class FontSecurityAnalyzer {
                             "invisible/bidi/zero-width Unicode code points=" + invisible,
                             "invisible Unicode characters in document text"));
         }
+        // Hidden CSS alone is normal, for example at the start of an animation.
         if (customFont
                 && (!analysis.ligatureEvidence.isEmpty()
-                        || highHidden
                         || invisible > 0
                         || analysis.localFaces > 0
                         || analysis.dataFaces > 0

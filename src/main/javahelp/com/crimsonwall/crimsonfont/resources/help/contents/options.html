@@ -23,7 +23,8 @@ non-Latin scripts), digits, spaces, dots, dashes, plus and ampersand; quote char
 semicolons and angle brackets are rejected.</li>
 <li><b>Source type</b>: locally installed font, local font file (with <b>Choose file...</b>),
 font file URL, stylesheet URL, bundled font or auto-detect. Remote sources are fetched by ZAP and
-served locally. <b>Choose file...</b> is always enabled and switches the source type to local font
+served locally. ZAP loads a remote source at start and after each settings change, when
+CrimsonFont is enabled. <b>Choose file...</b> is always enabled and switches the source type to local font
 file automatically.</li>
 <li><b>Test source</b>: fetches the source and reports localised colour-coded status (HTTP status,
 content type, size, CORS, detected family and errors). Editing source fields clears a stale test
@@ -68,7 +69,8 @@ the script.</li>
 <li><b>Reset typography</b>: normalises letter/word spacing, text-transform, feature settings and
 font variants.</li>
 <li><b>Preserve icon fonts</b>: excludes the given selectors from replacement (defaults include
-Font Awesome, Material Icons, Glyphicons and Bootstrap Icons).</li>
+Font Awesome, Material Icons, Glyphicons and Bootstrap Icons). The check of font file paths is a
+heuristic. It can miss an icon font or match a text font.</li>
 <li><b>Skip HTML attachments</b>: leaves responses with <code>Content-Disposition: attachment</code>
 unchanged.</li>
 </ul>

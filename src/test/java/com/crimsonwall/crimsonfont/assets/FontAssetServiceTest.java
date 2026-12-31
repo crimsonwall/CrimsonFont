@@ -298,4 +298,73 @@ class FontAssetServiceTest {
         assertEquals("font/ttf", FontAssetService.effectiveFontContentType(new byte[] {0, 1, 0, 0}, "", ""));
         assertEquals("font/woff2", FontAssetService.effectiveFontContentType(new byte[] {1, 2, 3, 4}, "font/woff2", "ttf"));
     }
+
+    @Test
+    void relativeAssetsOnAnIpv6SourceAreAllowed() {
+        String base = "http://[fd00::5]/crimson.css";
+        assertTrue(FontAssetService.isSafeAssetUrl("http://[fd00::5]/a.woff2", base));
+        assertFalse(FontAssetService.isSafeAssetUrl("http://[fd00::6]/a.woff2", base));
+    }
+
+    @Test
+    void redirectToAnInternalHostIsRefused() throws Exception {
+        String source = "https://crimsonwall.com/crimson.css";
+        assertFalse(
+                FontAssetService.isSafeRedirect(
+                        new org.apache.commons.httpclient.URI("http://127.0.0.1/a", true), source));
+    }
+
+    @Test
+    void prefetchLoadsTheStylesheetAndItsFontsBeforeTheFirstPage() throws Exception {
+        String cssUrl = "https://crimsonwall.com/crimson.css";
+        String fontUrl = "https://crimsonwall.com/crimson.woff2";
+        java.util.Set<String> asked = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        java.util.concurrent.CountDownLatch font = new java.util.concurrent.CountDownLatch(1);
+        FontAssetService service =
+                new FontAssetService(
+                        url -> {
+                            asked.add(url);
+                            if (url.equals(fontUrl)) {
+                                font.countDown();
+                                return ok("font/woff2", "CW-font", Map.of());
+                            }
+                            return ok("text/css", "@font-face{src:url(crimson.woff2)}", Map.of());
+                        });
+        service.prefetch(settings("Roboto", cssUrl, SourceType.STYLESHEET));
+        assertTrue(font.await(10, java.util.concurrent.TimeUnit.SECONDS), asked.toString());
+        service.close();
+    }
+
+    @Test
+    void cssRewriteRunsOutsideTheCallerThread() {
+        String cssUrl = "https://crimsonwall.com/crimson.css";
+        java.util.concurrent.atomic.AtomicReference<String> thread =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        FontAssetService service =
+                new FontAssetService(
+                        url -> {
+                            thread.set(Thread.currentThread().getName());
+                            return ok("text/css", "p{}", Map.of());
+                        });
+        CrimsonFontSettings settings = settings("Roboto", cssUrl, SourceType.STYLESHEET);
+        String query = "u=" + FontAssetService.encodeUrl(cssUrl);
+        assertEquals(
+                200,
+                service.serveCached("/__crimsonfont__/style.css", query, settings).statusCode());
+        assertTrue(thread.get().startsWith("CrimsonFont-fetch"), thread.get());
+        service.close();
+    }
+
+    @Test
+    void oneStylesheetHasALimitOnDifferentHosts() {
+        FontAssetService service = new FontAssetService(url -> FetchResult.failure("unused"));
+        StringBuilder css = new StringBuilder();
+        for (int i = 0; i < 40; i++) {
+            css.append("a{src:url(https://crimson").append(i).append(".invalid/f.woff)}");
+        }
+        String out = service.rewriteCss(css.toString(), "https://crimsonwall.com/c.css");
+        assertEquals(FontAssetService.MAX_CSS_HOSTS, service.allowedAssets().size());
+        assertTrue(out.contains("about:invalid"), out);
+        assertFalse(out.contains("crimson39.invalid"), out);
+    }
 }

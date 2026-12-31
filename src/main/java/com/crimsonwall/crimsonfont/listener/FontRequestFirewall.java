@@ -145,9 +145,14 @@ public class FontRequestFirewall implements OverrideMessageProxyListener {
                             + "|boxicons|line-awesome|themify|codicon|[-_/]icons?[-_.]",
                     Pattern.CASE_INSENSITIVE);
 
-    /** True when the URL names a known icon font. */
+    // The scheme and the host part of an absolute URL.
+    private static final Pattern AUTHORITY =
+            Pattern.compile("^[a-z][a-z0-9+.-]*://[^/?#]*", Pattern.CASE_INSENSITIVE);
+
+    /** True when the URL path names a known icon font. The list is a heuristic. */
     static boolean isIconFont(String uri) {
-        String path = uri == null ? "" : uri;
+        // A host name must not make a font an icon font.
+        String path = AUTHORITY.matcher(uri == null ? "" : uri).replaceFirst("");
         int query = path.indexOf('?');
         return ICON_FONT.matcher(query < 0 ? path : path.substring(0, query)).find();
     }

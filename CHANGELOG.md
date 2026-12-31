@@ -6,6 +6,14 @@
 
 - Font API, obfuscation and risky format alerts show again. ZAP marked them as false positives.
 - The other font alerts have Medium confidence, as intended.
+- The passive scan rule does not slow down on large CSS without closing characters.
+- The log table does not render page text as HTML in any column.
+- Hidden CSS without another signal does not raise "font obfuscation".
+- Fonts on an IPv6 literal host load again.
+- ZAP loads a remote source at start and after a settings change.
+- ZAP rewrites remote CSS in the background. One stylesheet can name at most 16 asset hosts.
+- The icon font check reads only the URL path.
+- A very large remote response does not fill the memory.
 
 ## [0.2.1] - 2026-12-30
 

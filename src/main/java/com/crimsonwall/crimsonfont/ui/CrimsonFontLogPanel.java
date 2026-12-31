@@ -138,6 +138,8 @@ public class CrimsonFontLogPanel extends AbstractPanel {
         table.getColumnModel().getColumn(4).setPreferredWidth(300);
         table.getColumnModel().getColumn(5).setPreferredWidth(70);
         table.getColumnModel().getColumn(6).setPreferredWidth(70);
+        // All text columns hold text from tested pages.
+        table.setDefaultRenderer(Object.class, new PlainTextRenderer());
         table.getColumnModel().getColumn(1).setCellRenderer(new OutcomeRenderer());
         table.getSelectionModel()
                 .addListSelectionListener(
@@ -557,13 +559,17 @@ public class CrimsonFontLogPanel extends AbstractPanel {
 
     private record EntryRow(ModificationLog.Entry entry, String outcome, String reason) {}
 
-    private static final class OutcomeRenderer extends DefaultTableCellRenderer {
+    // Cell text comes from tested pages. Swing must not read it as HTML.
+    private static class PlainTextRenderer extends DefaultTableCellRenderer {
         private static final long serialVersionUID = 1L;
 
-        // Cell text comes from tested pages. Swing must not read it as HTML.
-        {
+        PlainTextRenderer() {
             putClientProperty("html.disable", Boolean.TRUE);
         }
+    }
+
+    private static final class OutcomeRenderer extends PlainTextRenderer {
+        private static final long serialVersionUID = 1L;
 
         @Override
         public Component getTableCellRendererComponent(
