@@ -14,6 +14,10 @@
 - ZAP rewrites remote CSS in the background. One stylesheet can name at most 16 asset hosts.
 - The icon font check reads only the URL path.
 - A very large remote response does not fill the memory.
+- The Tools menu items no longer log a `MissingResourceException`, and they show the correct text.
+- Pages do not ask a failed stylesheet host again during the failure time.
+- Pages do not download the fonts of a large stylesheet again.
+- A remote `url()` value with many spaces no longer keeps the CSS rewrite busy for minutes.
 
 ## [0.2.1] - 2026-12-30
 

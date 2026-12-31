@@ -348,11 +348,109 @@ class FontAssetServiceTest {
                         });
         CrimsonFontSettings settings = settings("Roboto", cssUrl, SourceType.STYLESHEET);
         String query = "u=" + FontAssetService.encodeUrl(cssUrl);
+        java.util.concurrent.atomic.AtomicReference<String> rewriteThread =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        service.rewriteObserver = () -> rewriteThread.set(Thread.currentThread().getName());
         assertEquals(
                 200,
                 service.serveCached("/__crimsonfont__/style.css", query, settings).statusCode());
         assertTrue(thread.get().startsWith("CrimsonFont-fetch"), thread.get());
+        assertTrue(rewriteThread.get().startsWith("CrimsonFont-fetch"), rewriteThread.get());
         service.close();
+    }
+
+    // Waits until the background threads have no more work.
+    private static void settle() throws InterruptedException {
+        Thread.sleep(150);
+    }
+
+    @Test
+    void aDeadStylesheetHostIsNotAskedForEachPage() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        FontAssetService service =
+                new FontAssetService(
+                        url -> {
+                            calls.incrementAndGet();
+                            return FetchResult.failure("CW-down");
+                        });
+        CrimsonFontSettings settings =
+                settings("Roboto", "https://crimsonwall.com/crimson.css", SourceType.STYLESHEET);
+        for (int i = 0; i < 5; i++) {
+            service.prefetch(settings);
+            settle();
+            service.prefetchForPage(settings);
+            settle();
+        }
+        assertEquals(1, calls.get());
+        service.close();
+    }
+
+    @Test
+    void aLargeStylesheetIsNotDownloadedForEachPage() throws Exception {
+        StringBuilder css = new StringBuilder();
+        for (int i = 0; i < 120; i++) {
+            css.append("@font-face{src:url(crimson").append(i).append(".woff2)}");
+        }
+        AtomicInteger calls = new AtomicInteger();
+        FontAssetService service =
+                new FontAssetService(
+                        url -> {
+                            calls.incrementAndGet();
+                            return url.endsWith(".css")
+                                    ? ok("text/css", css.toString(), Map.of())
+                                    : ok("font/woff2", "CW-font", Map.of());
+                        });
+        CrimsonFontSettings settings =
+                settings("Roboto", "https://crimsonwall.com/crimson.css", SourceType.STYLESHEET);
+        service.prefetchForPage(settings);
+        settle();
+        settle();
+        int afterFirstPage = calls.get();
+        assertEquals(32, afterFirstPage, "the first page loads the stylesheet and its fonts");
+        for (int i = 0; i < 5; i++) {
+            service.prefetchForPage(settings);
+            settle();
+        }
+        assertEquals(afterFirstPage, calls.get());
+        service.close();
+    }
+
+    @Test
+    void manySpacesInAnOpenUrlValueDoNotStallTheRewrite() {
+        FontAssetService service = new FontAssetService(url -> FetchResult.failure("unused"));
+        String spaces = " ".repeat(200_000);
+        for (String css :
+                new String[] {
+                    "url(" + spaces,
+                    "url(" + spaces + "x",
+                    "url(\"" + spaces,
+                    "url(".repeat(100_000),
+                    "url(a ".repeat(100_000) + "'"
+                }) {
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                    java.time.Duration.ofSeconds(5),
+                    () -> assertEquals(css, service.rewriteCss(css, "https://crimsonwall.com/")));
+        }
+    }
+
+    @Test
+    void eachUrlValueFormIsRewritten() {
+        FontAssetService service = new FontAssetService(url -> FetchResult.failure("unused"));
+        String base = "https://crimsonwall.com/c.css";
+        for (String value :
+                new String[] {
+                    "url(f.woff)",
+                    "URL( f.woff )",
+                    "url('f.woff')",
+                    "url(\n\"f.woff\"\t)",
+                    "url(\"url(f.woff)"
+                }) {
+            assertTrue(service.rewriteCss(value, base).contains("url(\"/__crimsonfont__/"), value);
+        }
+        for (String value :
+                new String[] {"url()", "url( )", "url('')", "url('f.woff)", "url(f.woff"}) {
+            assertEquals(value, service.rewriteCss(value, base));
+        }
     }
 
     @Test

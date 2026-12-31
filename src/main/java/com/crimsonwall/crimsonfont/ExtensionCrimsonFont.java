@@ -141,12 +141,18 @@ public class ExtensionCrimsonFont extends ExtensionAdaptor {
         extensionHook.addApiImplementor(new CrimsonFontAPI(this));
 
         if (hasView()) {
-            extensionHook.getHookView().addOptionPanel(getOptionsPanel());
-            addUi(extensionHook);
+            addViewComponents(extensionHook);
             extensionHook.addOptionsChangedListener(optionsParam -> applyConfig());
         }
 
         LOGGER.info("CrimsonFont extension hooked successfully");
+    }
+
+    // Builds all user interface parts. A test calls this method without a window.
+    @SuppressWarnings("deprecation")
+    void addViewComponents(ExtensionHook extensionHook) {
+        extensionHook.getHookView().addOptionPanel(getOptionsPanel());
+        addUi(extensionHook);
     }
 
     @SuppressWarnings("deprecation")
@@ -170,14 +176,13 @@ public class ExtensionCrimsonFont extends ExtensionAdaptor {
         addPresetItems(presetsMenu);
         extensionHook.getHookMenu().addToolsSubMenu(presetsMenu);
 
-        ZapMenuItem optionsItem =
-                new ZapMenuItem(Constant.messages.getString(PREFIX + ".menu.options"));
+        // ZapMenuItem takes a message key. It reads the text itself.
+        ZapMenuItem optionsItem = new ZapMenuItem(PREFIX + ".menu.options");
         optionsItem.setToolTipText(Constant.messages.getString(PREFIX + ".menu.options.tooltip"));
         optionsItem.addActionListener(e -> openOptionsPanel());
         extensionHook.getHookMenu().addToolsMenuItem(optionsItem);
 
-        ZapMenuItem logItem =
-                new ZapMenuItem(Constant.messages.getString(PREFIX + ".menu.diagnostics"));
+        ZapMenuItem logItem = new ZapMenuItem(PREFIX + ".menu.diagnostics");
         logItem.setToolTipText(Constant.messages.getString(PREFIX + ".menu.diagnostics.tooltip"));
         logItem.addActionListener(
                 e -> {

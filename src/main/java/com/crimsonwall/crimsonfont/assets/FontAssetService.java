@@ -79,9 +79,6 @@ public final class FontAssetService {
     private static final Set<String> FONT_EXTENSIONS =
             Set.of("ttf", "otf", "woff", "woff2", "svg", "eot", "ttc");
 
-    private static final Pattern URL_FUNCTION =
-            Pattern.compile("url\\(\\s*(['\"]?)([^'\")]+)\\1\\s*\\)", Pattern.CASE_INSENSITIVE);
-
     private static final Pattern IMPORT_STRING =
             Pattern.compile("@import\\s+(['\"])([^'\"]+)\\1", Pattern.CASE_INSENSITIVE);
 
@@ -108,6 +105,12 @@ public final class FontAssetService {
     private final Map<String, Failure> failures = new ConcurrentHashMap<>();
 
     private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
+
+    /** Stylesheets that a full prefetch loaded. A page does not prefetch them again. */
+    private final Set<String> prefetched = ConcurrentHashMap.newKeySet();
+
+    /** Runs in each CSS rewrite. A test uses it to find the thread of the rewrite. */
+    volatile Runnable rewriteObserver = () -> {};
 
     private final ExecutorService background =
             new ThreadPoolExecutor(
@@ -282,6 +285,7 @@ public final class FontAssetService {
 
     /**
      * Starts the background fetch of the configured remote source and its fonts. It does not wait.
+     * Call it at start and after a settings change.
      */
     public void prefetch(CrimsonFontSettings settings) {
         SourcePlan plan = plan(settings);
@@ -295,6 +299,29 @@ public final class FontAssetService {
         }
     }
 
+    /**
+     * Loads the configured remote source before the browser asks for it. Each page calls this
+     * method. It does not load the fonts of a stylesheet again after one full prefetch. A large
+     * stylesheet does not fit in the cache, so each page would download its fonts again.
+     */
+    public void prefetchForPage(CrimsonFontSettings settings) {
+        SourcePlan plan = plan(settings);
+        String url = plan.originalUrl();
+        if (plan.kind() == Kind.STYLESHEET && (prefetched.contains(url) || hasRecentFailure(url))) {
+            return;
+        }
+        prefetch(settings);
+    }
+
+    // Returns whether the stylesheet failed a short time ago. Then no new request is necessary.
+    private boolean hasRecentFailure(String url) {
+        if (cssCache.containsKey(url)) {
+            return false;
+        }
+        FetchResult known = cachedResult(url);
+        return known != null && !known.isUsable();
+    }
+
     // Loads the stylesheet, its imports and its font files. This runs in a background thread.
     private Void prefetchStylesheet(String url) {
         Deque<String> sheets = new ArrayDeque<>();
@@ -303,7 +330,8 @@ public final class FontAssetService {
         int loaded = 0;
         while (!sheets.isEmpty() && loaded < MAX_PREFETCH) {
             String sheet = sheets.remove();
-            if (!seen.add(sheet)) {
+            // Do not ask a host again during the failure time.
+            if (!seen.add(sheet) || hasRecentFailure(sheet)) {
                 continue;
             }
             loaded++;
@@ -322,6 +350,9 @@ public final class FontAssetService {
                     download(target);
                 }
             }
+        }
+        if (cssCache.containsKey(url)) {
+            prefetched.add(url);
         }
         return null;
     }
@@ -684,22 +715,10 @@ public final class FontAssetService {
         if (css == null || css.isEmpty()) {
             return css;
         }
+        rewriteObserver.run();
         // Holds the answer for each asset host. It also limits the number of name lookups.
         Map<String, Boolean> hosts = new HashMap<>();
-        Matcher matcher = URL_FUNCTION.matcher(css);
-        StringBuffer out = new StringBuffer(css.length() + 128);
-        while (matcher.find()) {
-            String rawUrl = matcher.group(2).trim();
-            String synthetic = localAssetUrl(rawUrl, baseUrl, hosts);
-            String replacement =
-                    synthetic == null
-                            ? matcher.group(0)
-                            : "url(\"" + synthetic + "\")";
-            matcher.appendReplacement(out, Matcher.quoteReplacement(replacement));
-        }
-        matcher.appendTail(out);
-
-        String afterUrl = out.toString();
+        String afterUrl = rewriteUrlFunctions(css, baseUrl, hosts);
         Matcher imp = IMPORT_STRING.matcher(afterUrl);
         StringBuffer out2 = new StringBuffer(afterUrl.length() + 64);
         while (imp.find()) {
@@ -723,6 +742,74 @@ public final class FontAssetService {
         }
         imp.appendTail(out2);
         return out2.toString();
+    }
+
+    /**
+     * Rewrites each {@code url()} value. The run time is linear. A pattern search can take minutes
+     * when a value has many spaces and no closing bracket.
+     */
+    private String rewriteUrlFunctions(String css, String baseUrl, Map<String, Boolean> hosts) {
+        int n = css.length();
+        StringBuilder out = new StringBuilder(n + 128);
+        int copied = 0;
+        // The index of the next quote or closing bracket. It is kept to prevent a second scan.
+        int stop = -1;
+        int from = 0;
+        for (int start = indexOfUrl(css, from); start >= 0; start = indexOfUrl(css, from)) {
+            from = start + 1;
+            int value = skipCssSpace(css, start + 4);
+            if (value >= n) {
+                break;
+            }
+            char quote = css.charAt(value);
+            boolean quoted = quote == '\'' || quote == '"';
+            int first = quoted ? value + 1 : value;
+            if (stop < first) {
+                stop = first;
+                while (stop < n && "'\")".indexOf(css.charAt(stop)) < 0) {
+                    stop++;
+                }
+            }
+            if (stop >= n) {
+                continue;
+            }
+            int close = stop;
+            if (quoted) {
+                if (stop == first || css.charAt(stop) != quote) {
+                    continue;
+                }
+                close = skipCssSpace(css, stop + 1);
+            }
+            if (close >= n || css.charAt(close) != ')') {
+                continue;
+            }
+            String synthetic = localAssetUrl(css.substring(first, stop).trim(), baseUrl, hosts);
+            if (synthetic != null) {
+                out.append(css, copied, start).append("url(\"").append(synthetic).append("\")");
+                copied = close + 1;
+            }
+            from = close + 1;
+        }
+        return out.append(css, copied, n).toString();
+    }
+
+    // Returns the index of the next "url(" in any letter case, or -1.
+    private static int indexOfUrl(String css, int from) {
+        for (int i = from; i <= css.length() - 4; i++) {
+            if (css.regionMatches(true, i, "url(", 0, 4)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    // Returns the index of the first character that is not white space.
+    private static int skipCssSpace(String css, int from) {
+        int i = from;
+        while (i < css.length() && " \t\n\u000B\f\r".indexOf(css.charAt(i)) >= 0) {
+            i++;
+        }
+        return i;
     }
 
     private String localAssetUrl(String rawUrl, String baseUrl, Map<String, Boolean> hosts) {

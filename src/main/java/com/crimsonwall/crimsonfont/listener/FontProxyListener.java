@@ -249,7 +249,7 @@ public class FontProxyListener implements ProxyListener {
 
         SourcePlan plan = assets.plan(settings);
         // Load a remote font now, before the browser asks for it.
-        assets.prefetch(settings);
+        assets.prefetchForPage(settings);
         Injection injection = FontInjector.buildInjection(settings, plan.effectiveUrl());
         if (injection.isEmpty()) {
             return;
