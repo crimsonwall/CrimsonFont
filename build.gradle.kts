@@ -124,3 +124,17 @@ spotless {
         )
     }
 }
+
+// The zaproxy plugin also checks the format of each properties file. Gradle caches and build
+// output of each level are not source, for example buildSrc/.gradle in a fresh copy.
+spotless {
+    format("properties") {
+        targetExclude(
+            "**/Messages_*_*.properties",
+            "**/gradle.properties",
+            "**/gradle-wrapper.properties",
+            "**/.gradle/**",
+            "**/build/**",
+        )
+    }
+}
